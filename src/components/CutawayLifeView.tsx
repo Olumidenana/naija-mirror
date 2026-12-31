@@ -57,6 +57,7 @@ export const CutawayLifeView: React.FC<CutawayLifeViewProps> = ({
   const mountRef = useRef<HTMLDivElement | null>(null);
   const roomRef = useRef<CutawayRoomController | null>(null);
   const targetOrbitRef = useRef(Math.PI / 4);
+  const roomZoomRef = useRef(12.2); // Smooth apartment zoom (7.2 close-up .. 17.5 wide!)
   const walkTargetRef = useRef<THREE.Vector3>(new THREE.Vector3(0, 0, 0.5));
   const pendingDoorExitRef = useRef(false);
   const hasExitedRef = useRef(false);
@@ -193,6 +194,11 @@ export const CutawayLifeView: React.FC<CutawayLifeViewProps> = ({
       }
     };
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      roomZoomRef.current = THREE.MathUtils.clamp(roomZoomRef.current + e.deltaY * 0.01, 7.2, 17.5);
+    };
+    renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
     const onKeyDown = (e: KeyboardEvent) => {
       keysRef.current[e.code] = true;
@@ -222,12 +228,12 @@ export const CutawayLifeView: React.FC<CutawayLifeViewProps> = ({
       const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
 
-      // Smooth damped camera orbit ("Turn Room"!)
+      // Smooth damped camera orbit ("Turn Room"!) + Mouse Wheel / Button Zoom!
       currentOrbit += (targetOrbitRef.current - currentOrbit) * Math.min(1, dt * 6);
-      const radius = 12.2;
+      const radius = roomZoomRef.current;
       camera.position.set(
         Math.sin(currentOrbit) * radius,
-        8.8,
+        radius * 0.72,
         Math.cos(currentOrbit) * radius
       );
       camera.lookAt(0, 1.1, 0);
@@ -295,6 +301,7 @@ export const CutawayLifeView: React.FC<CutawayLifeViewProps> = ({
     return () => {
       cancelAnimationFrame(rafId);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      renderer.domElement.removeEventListener('wheel', onWheel);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
       window.removeEventListener('resize', onResize);

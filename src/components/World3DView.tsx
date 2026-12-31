@@ -78,6 +78,7 @@ export const World3DView: React.FC<World3DViewProps> = ({
   const [osmBadge, setOsmBadge] = useState<string>('Loading OpenStreetMap neighborhood...');
   const [camMode, setCamMode] = useState<'behind' | 'above' | 'eyes'>('behind');
   const camModeRef = useRef<'behind' | 'above' | 'eyes'>('behind');
+  const camZoomRef = useRef(1.0); // 0.55 (close-up) .. 2.1 (wide city view) via Mouse Wheel or +/- buttons!
   const [sprintToggle, setSprintToggle] = useState(false);
   const sprintToggleRef = useRef(false);
   const [crouchToggle, setCrouchToggle] = useState(false);
@@ -316,8 +317,17 @@ export const World3DView: React.FC<World3DViewProps> = ({
     const onKeyUp = (e: KeyboardEvent) => {
       keysRef.current[e.code] = false;
     };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      camZoomRef.current = THREE.MathUtils.clamp(
+        camZoomRef.current + e.deltaY * 0.0012,
+        0.55,
+        2.15
+      );
+    };
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
 
     const onResize = () => {
       if (!mount) return;
@@ -680,12 +690,13 @@ export const World3DView: React.FC<World3DViewProps> = ({
         setPlayerMapPos({ x: player.root.position.x, z: player.root.position.z });
       }
 
-      // 3-Mode Vatar-Style Camera Switcher: Behind | Above (Aerial) | Eyes (First-Person)!
+      // 3-Mode Camera Switcher + Smooth Zoom In / Zoom Out (Mouse Wheel or +/- buttons!)
       const mode = camModeRef.current;
+      const zMul = camZoomRef.current;
       if (mode === 'above') {
         camera.position.x += (player.root.position.x - camera.position.x) * Math.min(1, dt * 6);
-        camera.position.y += (18.5 - camera.position.y) * Math.min(1, dt * 6);
-        camera.position.z += (player.root.position.z + 9.5 - camera.position.z) * Math.min(1, dt * 6);
+        camera.position.y += (18.5 * zMul - camera.position.y) * Math.min(1, dt * 6);
+        camera.position.z += (player.root.position.z + 9.5 * zMul - camera.position.z) * Math.min(1, dt * 6);
         camera.lookAt(player.root.position.x, 0.5, player.root.position.z - 1.0);
       } else if (mode === 'eyes') {
         const heading = activeRoot.rotation.y;
@@ -701,9 +712,9 @@ export const World3DView: React.FC<World3DViewProps> = ({
         );
       } else {
         const desiredCamX = player.root.position.x;
-        const desiredCamZ = player.root.position.z + 11.2;
+        const desiredCamZ = player.root.position.z + 11.2 * zMul;
         camera.position.x += (desiredCamX - camera.position.x) * Math.min(1, dt * 6);
-        camera.position.y += (8.4 - camera.position.y) * Math.min(1, dt * 6);
+        camera.position.y += (8.4 * zMul - camera.position.y) * Math.min(1, dt * 6);
         camera.position.z += (desiredCamZ - camera.position.z) * Math.min(1, dt * 6);
         camera.lookAt(player.root.position.x, 1.35, player.root.position.z - 1.5);
       }
@@ -732,6 +743,7 @@ export const World3DView: React.FC<World3DViewProps> = ({
       cancelAnimationFrame(rafId);
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      renderer.domElement.removeEventListener('wheel', onWheel);
       window.removeEventListener('resize', onResize);
       renderer.dispose();
     };
@@ -928,6 +940,29 @@ export const World3DView: React.FC<World3DViewProps> = ({
           >
             <Zap className="w-3.5 h-3.5" />
             <span>{nepaBlackout ? 'UP NEPA' : 'NEPA'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sound.playTap();
+              camZoomRef.current = THREE.MathUtils.clamp(camZoomRef.current - 0.22, 0.55, 2.15);
+            }}
+            className="px-2 py-2 rounded-2xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/15 font-mono-hud text-xs font-extrabold text-white cursor-pointer"
+            title="Zoom In"
+          >
+            +
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              sound.playTap();
+              camZoomRef.current = THREE.MathUtils.clamp(camZoomRef.current + 0.22, 0.55, 2.15);
+            }}
+            className="px-2 py-2 rounded-2xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/15 font-mono-hud text-xs font-extrabold text-white cursor-pointer"
+            title="Zoom Out"
+          >
+            −
           </button>
 
           <button

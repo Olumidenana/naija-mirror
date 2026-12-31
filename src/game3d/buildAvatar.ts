@@ -270,11 +270,19 @@ export function createAvatarMesh(config: AvatarConfig): AnimatedAvatar {
     head.add(sclera);
 
     const pupil = new THREE.Mesh(
-      new THREE.BoxGeometry(0.038, Math.min(0.04, eyeHeight), 0.035),
+      new THREE.BoxGeometry(0.044, Math.min(0.046, eyeHeight), 0.036),
       pupilMat
     );
-    pupil.position.set(side * 0.082, 0.03, 0.205);
+    pupil.position.set(side * 0.082, 0.03, 0.206);
     head.add(pupil);
+
+    // Spider-Verse cartoon eye catchlight sparkle!
+    const sparkle = new THREE.Mesh(
+      new THREE.BoxGeometry(0.015, 0.015, 0.01),
+      eyeWhiteMat
+    );
+    sparkle.position.set(side * 0.074, 0.04, 0.222);
+    head.add(sparkle);
 
     const brow = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.022, 0.03), browMat);
     brow.position.set(
@@ -311,14 +319,30 @@ export function createAvatarMesh(config: AvatarConfig): AnimatedAvatar {
     head.add(flatMouth);
   }
 
-  // --- AUTHENTIC NIGERIAN HEADWEAR / HAIR ---
+  // --- AUTHENTIC NIGERIAN HEADWEAR / HAIR (Spider-Verse Sculpted Afro Curls!) ---
   const hairMat = new THREE.MeshStandardMaterial({ color: '#101010', roughness: 0.9 });
   if (config.headwear === 'afro') {
-    const afro = new THREE.Mesh(new THREE.SphereGeometry(0.28, 22, 18), hairMat);
-    afro.scale.set(1.06, 0.95, 1.02);
-    afro.position.set(0, 0.17, -0.04);
-    afro.castShadow = true;
-    head.add(afro);
+    // Iconic Miles Morales / Spider-Verse sculpted multi-puff Afro crown!
+    const afroMain = new THREE.Mesh(new THREE.SphereGeometry(0.275, 22, 18), hairMat);
+    afroMain.scale.set(1.08, 0.96, 1.04);
+    afroMain.position.set(0, 0.17, -0.04);
+    afroMain.castShadow = true;
+    head.add(afroMain);
+    const puffOffsets: [number, number, number, number][] = [
+      [-0.17, 0.26, -0.02, 0.13],
+      [0.17, 0.26, -0.02, 0.13],
+      [0, 0.34, -0.04, 0.14],
+      [-0.12, 0.31, 0.08, 0.11],
+      [0.12, 0.31, 0.08, 0.11],
+      [0, 0.24, -0.2, 0.14],
+      [-0.18, 0.16, -0.14, 0.12],
+      [0.18, 0.16, -0.14, 0.12],
+    ];
+    puffOffsets.forEach(([px, py, pz, pr]) => {
+      const puff = new THREE.Mesh(new THREE.SphereGeometry(pr, 12, 10), hairMat);
+      puff.position.set(px, py, pz);
+      head.add(puff);
+    });
   } else if (config.headwear === 'lowcut') {
     const fade = new THREE.Mesh(
       new THREE.SphereGeometry(0.238, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52),
@@ -366,8 +390,35 @@ export function createAvatarMesh(config: AvatarConfig): AnimatedAvatar {
     head.add(crown, brim);
   }
 
-  // Apply crisp 3-band Afro-Comic cel-shading to your Nigerian character (hair, face, outfit & skin!)
+  // Apply crisp 3-band Afro-Comic cel-shading + bold Spider-Verse Inverted-Hull Black Ink Outlines!
   applyAfroComicStyle(root, { addInkEdges: false });
+
+  const outlineMat = new THREE.MeshBasicMaterial({
+    color: '#0D0908',
+    side: THREE.BackSide,
+  });
+  const outlineTargets: THREE.Mesh[] = [];
+  root.traverse((obj) => {
+    if ((obj as THREE.Mesh).isMesh) {
+      const m = obj as THREE.Mesh;
+      // Outline major body parts, head, Afro, limbs & outfit (skip tiny eye/brow/mouth details)
+      const g = m.geometry;
+      if (
+        g.type === 'SphereGeometry' ||
+        g.type === 'CylinderGeometry' ||
+        g.type === 'CapsuleGeometry'
+      ) {
+        outlineTargets.push(m);
+      }
+    }
+  });
+  for (const m of outlineTargets) {
+    const hull = new THREE.Mesh(m.geometry, outlineMat);
+    hull.scale.setScalar(1.065);
+    hull.userData.isInkLine = true;
+    hull.raycast = () => {};
+    m.add(hull);
+  }
 
   return { root, bodyGroup, leftArm, rightArm, leftLeg, rightLeg, head };
 }
