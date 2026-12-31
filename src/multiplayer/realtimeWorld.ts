@@ -2,6 +2,7 @@
 import { createClient, RealtimeChannel } from '@supabase/supabase-js';
 import { AvatarConfig } from '../types/avatar';
 import { NigeriaZone } from '../types/game';
+import { VoiceRoomManager } from './voiceRoom';
 
 export interface RemotePlayerState {
   id: string;
@@ -29,6 +30,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
 export class RealtimeWorldClient {
   public readonly myId: string;
   private channel: RealtimeChannel | null = null;
+  private voice: VoiceRoomManager | null = null;
   private peers = new Map<string, RemotePlayerState>();
   private lastSendAt = 0;
   private onPeersChange: (peers: RemotePlayerState[]) => void;
@@ -95,6 +97,16 @@ export class RealtimeWorldClient {
       });
 
     this.channel = channel;
+    this.voice = new VoiceRoomManager(this.myId, channel);
+  }
+
+  async toggleVoice(): Promise<boolean> {
+    if (!this.voice) return false;
+    if (this.voice.active) {
+      this.voice.stop();
+      return false;
+    }
+    return this.voice.start();
   }
 
   broadcastMove(state: Omit<RemotePlayerState, 'id'>) {
@@ -122,6 +134,8 @@ export class RealtimeWorldClient {
   }
 
   disconnect() {
+    this.voice?.stop();
+    this.voice = null;
     if (this.channel) {
       void supabase.removeChannel(this.channel);
       this.channel = null;

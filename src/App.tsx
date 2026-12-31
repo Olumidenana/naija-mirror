@@ -155,6 +155,9 @@ export default function App() {
   // Global Overlays accessible from BOTH Home & 3D Street!
   const [phoneOpen, setPhoneOpen] = useState<'home' | 'chat' | 'ballot' | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
+  const [travelBanner, setTravelBanner] = useState<{ mode: 'flight' | 'bus'; dest: string } | null>(
+    null
+  );
 
   const [report, setReport] = useState<MirrorReport | null>(null);
   const [pulseData, setPulseData] = useState<{
@@ -539,11 +542,41 @@ export default function App() {
             setScreen('home');
           }}
           onGoToStreet={() => {
+            const destLabel = realCoords?.label ?? zoneProfile.shortLabel;
+            const isFlight = destLabel.includes('✈️');
+            sound.playReveal();
             setMapOpen(false);
+            setTravelBanner({ mode: isFlight ? 'flight' : 'bus', dest: destLabel });
             setScreen('street');
+            setTimeout(() => setTravelBanner(null), 1900);
           }}
           onClose={() => setMapOpen(false)}
         />
+      )}
+
+      {/* Cinematic Interstate Bus / Domestic Flight Arrival Sequence */}
+      {travelBanner && (
+        <div className="fixed inset-0 z-[60] bg-[#07110D]/92 backdrop-blur-md flex items-center justify-center p-6 animate-fade-up pointer-events-none">
+          <div className="max-w-sm w-full rounded-3xl bg-white text-slate-900 p-6 text-center space-y-3 shadow-2xl border-2 border-[#FACC15]">
+            <span className="text-5xl block animate-bounce">
+              {travelBanner.mode === 'flight' ? '✈️' : '🚌'}
+            </span>
+            <p className="font-mono-hud text-[10px] font-extrabold uppercase tracking-widest text-emerald-600">
+              {travelBanner.mode === 'flight'
+                ? 'DOMESTIC FLIGHT LANDING IN NIGERIA'
+                : 'INTERSTATE EXPRESS ARRIVAL'}
+            </p>
+            <h2 className="font-display text-xl font-extrabold text-slate-900">
+              Arriving at {travelBanner.dest}
+            </h2>
+            <p className="text-xs text-slate-500">
+              Loading real OpenStreetMap streets, regional traffic &amp; live multiplayer citizens...
+            </p>
+            <div className="h-2 w-full rounded-full bg-slate-200 overflow-hidden">
+              <div className="h-full w-full bg-emerald-500 animate-pulse rounded-full" />
+            </div>
+          </div>
+        </div>
       )}
     </>
   );

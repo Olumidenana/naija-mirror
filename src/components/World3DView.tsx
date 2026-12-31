@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
-import { Zap, Hand, Heart, Activity, RotateCcw, Eye, Home, Compass, Smartphone, Bus, Users, Send } from 'lucide-react';
+import { Zap, Hand, Heart, Activity, RotateCcw, Eye, Home, Compass, Smartphone, Bus, Users, Send, Mic, MicOff } from 'lucide-react';
 import { AvatarConfig } from '../types/avatar';
 import { CivicAxes, DecisionRecord, MentalAxes, NigeriaZone } from '../types/game';
 import { getZoneProfile } from '../data/zones';
@@ -79,6 +79,7 @@ export const World3DView: React.FC<World3DViewProps> = ({
   const [osmBadge, setOsmBadge] = useState<string>('Loading OpenStreetMap neighborhood...');
   const [onlinePeers, setOnlinePeers] = useState<RemotePlayerState[]>([]);
   const [peersPanelOpen, setPeersPanelOpen] = useState(false);
+  const [voiceOn, setVoiceOn] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const realtimeRef = useRef<RealtimeWorldClient | null>(null);
   const peersRef = useRef<RemotePlayerState[]>([]);
@@ -1083,6 +1084,29 @@ export const World3DView: React.FC<World3DViewProps> = ({
         >
           <Users className="w-3 h-3" />
           <span>Live ({onlinePeers.length + 1})</span>
+        </button>
+        <button
+          type="button"
+          onClick={async () => {
+            sound.playTap();
+            const ok = await realtimeRef.current?.toggleVoice();
+            setVoiceOn(Boolean(ok));
+            setToast(
+              ok
+                ? '🎙️ Live WebRTC Voice ON — talk clearly with citizens in your city!'
+                : '🔇 Voice chat muted.'
+            );
+            setTimeout(() => setToast(null), 2600);
+          }}
+          className={`flex items-center gap-1 px-2.5 py-1.5 rounded-full border text-[10px] font-extrabold shadow-md cursor-pointer transition ${
+            voiceOn
+              ? 'bg-rose-500 text-white border-white animate-pulse'
+              : 'bg-white/88 hover:bg-white text-slate-800 border-white'
+          }`}
+          title="Toggle Live WebRTC Voice Chat"
+        >
+          {voiceOn ? <Mic className="w-3 h-3" /> : <MicOff className="w-3 h-3" />}
+          <span>{voiceOn ? 'Voice ON' : 'Voice'}</span>
         </button>
         <button
           type="button"
