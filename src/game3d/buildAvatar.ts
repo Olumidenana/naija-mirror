@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { AvatarConfig } from '../types/avatar';
+import { applyAfroComicStyle } from './toonStyle';
 
 export interface AnimatedAvatar {
   root: THREE.Group;
@@ -364,6 +365,9 @@ export function createAvatarMesh(config: AvatarConfig): AnimatedAvatar {
     brim.position.set(0, 0.17, 0);
     head.add(crown, brim);
   }
+
+  // Apply crisp 3-band Afro-Comic cel-shading to your Nigerian character (hair, face, outfit & skin!)
+  applyAfroComicStyle(root, { addInkEdges: false });
 
   return { root, bodyGroup, leftArm, rightArm, leftLeg, rightLeg, head };
 }

@@ -16,7 +16,6 @@ import { AvatarConfig } from '../types/avatar';
 import { CivicAxes, DecisionRecord, MentalAxes, NigeriaZone } from '../types/game';
 import { getZoneProfile } from '../data/zones';
 import { animateAvatar, createAvatarMesh } from '../game3d/buildAvatar';
-import { LoadedGLBAvatar, loadRiggedGLB } from '../game3d/loadRiggedAvatar';
 import { buildCutawayApartment, CutawayRoomController, RoomObjectId } from '../game3d/buildCutawayRoom';
 import { sound } from '../utils/sound';
 
@@ -145,24 +144,7 @@ export const CutawayLifeView: React.FC<CutawayLifeViewProps> = ({
 
     const player = createAvatarMesh(avatarConfig);
     player.root.position.set(0, 0, 0.9);
-    player.root.visible = false; // Hide procedural fallback while cached GLB mounts so zero glitch/flash!
     scene.add(player.root);
-
-    // Upgrade apartment avatar to real sculpted rigged 3D human figure (.glb)!
-    let riggedGlb: LoadedGLBAvatar | null = null;
-    let glbCancelled = false;
-    loadRiggedGLB('/models/player.glb', avatarConfig).then((loaded) => {
-      if (glbCancelled) return;
-      if (loaded) {
-        loaded.root.position.copy(player.root.position);
-        loaded.root.rotation.copy(player.root.rotation);
-        scene.remove(player.root);
-        scene.add(loaded.root);
-        riggedGlb = loaded;
-      } else {
-        player.root.visible = true;
-      }
-    });
 
     // 3D Raycaster: Tap ANY furniture OR tap anywhere on the wooden floor to walk there!
     const raycaster = new THREE.Raycaster();
@@ -258,7 +240,7 @@ export const CutawayLifeView: React.FC<CutawayLifeViewProps> = ({
       if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) inZ -= 1;
       if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) inZ += 1;
 
-      const activeRoot = riggedGlb ? riggedGlb.root : player.root;
+      const activeRoot = player.root;
 
       if (Math.hypot(inX, inZ) > 0.08) {
         pendingDoorExitRef.current = false;
@@ -275,12 +257,7 @@ export const CutawayLifeView: React.FC<CutawayLifeViewProps> = ({
         activeRoot.position.z = THREE.MathUtils.clamp(activeRoot.position.z + nz * 4.8 * dt, -3.4, 3.4);
         walkTargetRef.current.copy(activeRoot.position);
         activeRoot.rotation.y = Math.atan2(nx, nz);
-        if (riggedGlb) {
-          riggedGlb.setMoving(true, 'walk');
-          riggedGlb.update(dt);
-        } else {
-          animateAvatar(player, 1, elapsed);
-        }
+        animateAvatar(player, 1, elapsed);
 
         // Seamless GTA / Lagos Life doorway exit: walk onto the front doormat (x near 0, z >= 3.0) to step straight outside!
         if (Math.abs(activeRoot.position.x) < 1.15 && activeRoot.position.z >= 3.0) {
@@ -296,19 +273,9 @@ export const CutawayLifeView: React.FC<CutawayLifeViewProps> = ({
           toTarget.normalize();
           activeRoot.position.addScaledVector(toTarget, step);
           activeRoot.rotation.y = Math.atan2(toTarget.x, toTarget.z);
-          if (riggedGlb) {
-            riggedGlb.setMoving(true, 'walk');
-            riggedGlb.update(dt);
-          } else {
-            animateAvatar(player, 1, elapsed);
-          }
+          animateAvatar(player, 1, elapsed);
         } else {
-          if (riggedGlb) {
-            riggedGlb.setMoving(false, 'walk');
-            riggedGlb.update(dt);
-          } else {
-            animateAvatar(player, 0, elapsed);
-          }
+          animateAvatar(player, 0, elapsed);
           if (pendingDoorExitRef.current) {
             pendingDoorExitRef.current = false;
             triggerDoorExit();
@@ -326,7 +293,6 @@ export const CutawayLifeView: React.FC<CutawayLifeViewProps> = ({
     loop();
 
     return () => {
-      glbCancelled = true;
       cancelAnimationFrame(rafId);
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('keydown', onKeyDown);

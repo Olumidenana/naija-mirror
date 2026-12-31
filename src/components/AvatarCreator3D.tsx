@@ -15,7 +15,6 @@ import {
 import { NIGERIA_ZONES } from '../data/zones';
 import { NigeriaZone } from '../types/game';
 import { animateAvatar, createAvatarMesh } from '../game3d/buildAvatar';
-import { LoadedGLBAvatar, loadRiggedGLB } from '../game3d/loadRiggedAvatar';
 import { detectPlayerLocation, RealLocationCoords } from '../game3d/osmTo3D';
 import { sound } from '../utils/sound';
 
@@ -144,35 +143,18 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
     ring.position.y = 0.01;
     scene.add(ring);
 
-    // Load cached real rigged 3D human figure directly (NO flashing/glitching old character in between!)
-    let fallbackChar: ReturnType<typeof createAvatarMesh> | null = null;
-    let riggedGlb: LoadedGLBAvatar | null = null;
-    let glbCancelled = false;
-    loadRiggedGLB('/models/player.glb', avatar).then((loaded) => {
-      if (glbCancelled) return;
-      if (loaded) {
-        scene.add(loaded.root);
-        riggedGlb = loaded;
-      } else {
-        fallbackChar = createAvatarMesh(avatar);
-        scene.add(fallbackChar.root);
-      }
-    });
+    // Render your customizable Afro-Comic 3D Nigerian character immediately (full Afro, caps, outfits & expressions!)
+    const char = createAvatarMesh(avatar);
+    scene.add(char.root);
 
     let rafId = 0;
     const clock = new THREE.Clock();
 
     const loop = () => {
       rafId = requestAnimationFrame(loop);
-      const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
-      if (riggedGlb) {
-        riggedGlb.root.rotation.y = Math.sin(elapsed * 0.7) * 0.55;
-        riggedGlb.update(dt);
-      } else if (fallbackChar) {
-        fallbackChar.root.rotation.y = Math.sin(elapsed * 0.7) * 0.55;
-        animateAvatar(fallbackChar, 0, elapsed);
-      }
+      char.root.rotation.y = Math.sin(elapsed * 0.7) * 0.55;
+      animateAvatar(char, 0, elapsed);
       renderer.render(scene, camera);
     };
     loop();
@@ -188,7 +170,6 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
     window.addEventListener('resize', handleResize);
 
     return () => {
-      glbCancelled = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
       renderer.dispose();
