@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { animateAvatar, createAvatarMesh, AnimatedAvatar } from './buildAvatar';
 import { applyAfroComicStyle } from './toonStyle';
+import { upgradeGroupWithGLB } from './assetLoader';
 import { NigeriaZone } from '../types/game';
 
 export interface WorldHotspot {
@@ -1412,7 +1413,7 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
   propVan.position.set(-42, 0, 2.0);
   scene.add(propVan);
 
-  // 2 Live Moving Oncoming Sculpted Sedans (Silver Bolt Sedan & Yellow Lagos Taxi — flag down & drive anywhere!)
+  // 2 Live Moving Oncoming Sculpted Sedans (Silver Bolt Sedan & Yellow Lagos Taxi — auto-upgraded to real .glb models!)
   const rentalCar = makeRentalCar('#E2E8F0');
   rentalCar.position.set(14, 0.035, 2.0);
   scene.add(rentalCar);
@@ -1421,6 +1422,20 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
   taxiCar.position.set(-28, 0.035, -2.0);
   taxiCar.rotation.y = Math.PI;
   scene.add(taxiCar);
+
+  // Upgrade Danfos & Sedans cleanly to real sculpted .glb 3D assets from public/models/vehicles/!
+  void upgradeGroupWithGLB(d1, '/models/vehicles/danfo.glb', { targetLength: 4.1, tintHex: '#FACC15' });
+  void upgradeGroupWithGLB(d2, '/models/vehicles/danfo.glb', { targetLength: 4.1, tintHex: '#FACC15' });
+  void upgradeGroupWithGLB(rentalCar, '/models/vehicles/sedan.glb', {
+    targetLength: 3.7,
+    rotateY: Math.PI / 2,
+    tintHex: '#E2E8F0',
+  });
+  void upgradeGroupWithGLB(taxiCar, '/models/vehicles/sedan.glb', {
+    targetLength: 3.7,
+    rotateY: Math.PI / 2,
+    tintHex: '#FACC15',
+  });
 
   const vehicles: MovingVehicle[] = [
     { mesh: d1, kind: 'danfo', speed: 7.8, direction: 1, halfLen: 2.05, halfWid: 1.05, shout: shoutA, stoppedTimer: 0 },
