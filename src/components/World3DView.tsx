@@ -446,10 +446,10 @@ export const World3DView: React.FC<World3DViewProps> = ({
             }
           }
 
-          // Seat your 3D Avatar VISIBLY inside the Rental Car driver seat OR on the Okada seat!
+          // Seat your 3D Avatar VISIBLY inside the Rental Car driver seat OR on the Okada seat (feet NEVER poke below ground!)
           const headingY = bus.mesh.rotation.y;
-          const backOffset = bus.kind === 'okada' ? -0.42 : -0.1;
-          const seatY = bus.kind === 'okada' ? 0.32 : -0.25;
+          const backOffset = bus.kind === 'okada' ? -0.42 : -0.12;
+          const seatY = bus.kind === 'okada' ? 0.42 : 0.24;
           activeRoot.position.set(
             bus.mesh.position.x + Math.cos(headingY) * backOffset,
             seatY,
@@ -458,9 +458,9 @@ export const World3DView: React.FC<World3DViewProps> = ({
           activeRoot.rotation.y = headingY + Math.PI / 2;
           animateAvatar(player, 0, elapsed, 'crouch');
         } else {
-          // Riding inside Danfo / Keke: keep avatar visible seated inside!
+          // Riding inside Danfo / Keke: keep avatar visible seated cleanly above chassis floor!
           activeRoot.visible = true;
-          activeRoot.position.set(bus.mesh.position.x, -0.15, bus.mesh.position.z);
+          activeRoot.position.set(bus.mesh.position.x, 0.34, bus.mesh.position.z);
           activeRoot.rotation.y = bus.direction === 1 ? Math.PI / 2 : -Math.PI / 2;
           animateAvatar(player, 0, elapsed, 'crouch');
         }
@@ -556,7 +556,10 @@ export const World3DView: React.FC<World3DViewProps> = ({
         }
 
         const isMovingNow = knockbackRef.current.knockedDown <= 0 && len > 0.05;
-        activeRoot.position.y = jumpYRef.current;
+        // Solid ground contact: lift boots cleanly onto sidewalk curb (0.085) or road/ground (0.03) + jump height!
+        const absZ = Math.abs(activeRoot.position.z);
+        const surfaceY = absZ >= 3.85 && absZ <= 5.75 ? 0.085 : 0.03;
+        activeRoot.position.y = surfaceY + jumpYRef.current;
         if (riggedGlb) {
           riggedGlb.setMoving(isMovingNow, posture);
           riggedGlb.update(dt);

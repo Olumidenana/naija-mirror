@@ -905,8 +905,8 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
   // Sidewalks & Streetlamps + Overhead Criss-Crossing Nigerian Power Cables!
   const curbMat = new THREE.MeshStandardMaterial({ color: '#B4A28A', roughness: 0.9 });
   [-4.8, 4.8].forEach((sz) => {
-    const curb = new THREE.Mesh(new THREE.BoxGeometry(260, 0.16, 1.8), curbMat);
-    curb.position.set(0, 0.08, sz);
+    const curb = new THREE.Mesh(new THREE.BoxGeometry(340, 0.08, 1.8), curbMat);
+    curb.position.set(0, 0.04, sz);
     curb.receiveShadow = true;
     scene.add(curb);
   });
@@ -980,7 +980,7 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     scene.add(shop);
   });
 
-  // Parked Sculpted Yellow Taxis & Sedans lining the curbs (zero boxy rectangles!)
+  // Parked Sculpted Yellow Taxis & Sedans lining the curbs (tires cleanly grounded at y=0.03!)
   const parkedCars: [number, number, string][] = [
     [-7.5, 3.6, '#FACC15'], [-18.5, 3.6, '#475569'], [7.8, -3.6, '#FACC15'],
     [18.2, -3.6, '#7C3AED'], [24.5, 3.6, '#FACC15'], [-24.5, -3.6, '#DC2626'],
@@ -988,7 +988,7 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
   parkedCars.forEach(([cx, cz, col]) => {
     const car = makeRentalCar(col);
     car.scale.set(0.84, 0.84, 0.84);
-    car.position.set(cx, 0, cz);
+    car.position.set(cx, 0.03, cz);
     if (cz < 0) car.rotation.y = Math.PI;
     scene.add(car);
   });
@@ -1426,9 +1426,9 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
   propVan.position.set(-42, 0, 2.0);
   scene.add(propVan);
 
-  // Parked Rentable Silver Sedan (Bolt / Rental Car — GTA-Drivable anywhere in Nigeria!)
+  // Parked Rentable Silver Sedan (tires resting cleanly on top of ground at y=0.03!)
   const rentalCar = makeRentalCar();
-  rentalCar.position.set(-6.5, 0, -6.4);
+  rentalCar.position.set(-6.5, 0.03, -6.4);
   scene.add(rentalCar);
 
   const vehicles: MovingVehicle[] = [
@@ -1704,8 +1704,8 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
 
       if (!blocked) {
         v.mesh.position.x += v.speed * v.direction * dt;
-        // Subtle live engine suspension bounce so moving Danfos, Kekes, Okadas & Vans feel alive!
-        v.mesh.position.y = Math.abs(Math.sin(elapsed * 14 + idx * 1.7)) * 0.045;
+        // Tires stay cleanly ON TOP of asphalt (y >= 0.035) with subtle engine suspension bounce!
+        v.mesh.position.y = 0.035 + Math.abs(Math.sin(elapsed * 14 + idx * 1.7)) * 0.035;
         // GTA-Style Dynamic Traffic Bubble: keep Danfos, Kekes, Okadas & Propaganda Van streaming around the player anywhere in Nigeria!
         const relX = v.mesh.position.x - playerX;
         const relZ = v.mesh.position.z - playerZ;
@@ -1813,6 +1813,12 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
         p.avatar.root.rotation.y = p.direction === 1 ? Math.PI / 2 : -Math.PI / 2;
         animateAvatar(p.avatar, p.isBusRusher ? 1.2 : 0.75, elapsed + idx);
       }
+    });
+
+    // Keep every pedestrian's boots cleanly on top of the sidewalk (y=0.085) or road/ground (y=0.03)!
+    pedestrians.forEach((p) => {
+      const pz = Math.abs(p.avatar.root.position.z);
+      p.avatar.root.position.y = pz >= 3.85 && pz <= 5.75 ? 0.085 : 0.03;
     });
 
     // Anti-ghosting NPC-to-NPC separation AND solid building avoidance so pedestrians NEVER walk into walls!
