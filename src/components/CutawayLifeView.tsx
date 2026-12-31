@@ -145,18 +145,23 @@ export const CutawayLifeView: React.FC<CutawayLifeViewProps> = ({
 
     const player = createAvatarMesh(avatarConfig);
     player.root.position.set(0, 0, 0.9);
+    player.root.visible = false; // Hide procedural fallback while cached GLB mounts so zero glitch/flash!
     scene.add(player.root);
 
     // Upgrade apartment avatar to real sculpted rigged 3D human figure (.glb)!
     let riggedGlb: LoadedGLBAvatar | null = null;
     let glbCancelled = false;
     loadRiggedGLB('/models/player.glb', avatarConfig).then((loaded) => {
-      if (glbCancelled || !loaded) return;
-      loaded.root.position.copy(player.root.position);
-      loaded.root.rotation.copy(player.root.rotation);
-      scene.remove(player.root);
-      scene.add(loaded.root);
-      riggedGlb = loaded;
+      if (glbCancelled) return;
+      if (loaded) {
+        loaded.root.position.copy(player.root.position);
+        loaded.root.rotation.copy(player.root.rotation);
+        scene.remove(player.root);
+        scene.add(loaded.root);
+        riggedGlb = loaded;
+      } else {
+        player.root.visible = true;
+      }
     });
 
     // 3D Raycaster: Tap ANY furniture OR tap anywhere on the wooden floor to walk there!

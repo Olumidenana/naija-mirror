@@ -318,18 +318,23 @@ export const World3DView: React.FC<World3DViewProps> = ({
     // Spawn right outside your Apartment doorstep facing the live Nigerian street!
     player.root.position.set(-12, 0, -8.5);
     player.root.rotation.y = 0;
+    player.root.visible = false; // Keep hidden while cached GLB mounts so zero glitch/flash!
     scene.add(player.root);
 
     // Automatically upgrade player to real sculpted rigged 3D human figure (.glb)!
     let riggedGlb: LoadedGLBAvatar | null = null;
     let glbCancelled = false;
     loadRiggedGLB(glbUrl ?? '/models/player.glb', avatarConfig).then((loaded) => {
-      if (glbCancelled || !loaded) return;
-      loaded.root.position.copy(player.root.position);
-      loaded.root.rotation.copy(player.root.rotation);
-      scene.remove(player.root);
-      scene.add(loaded.root);
-      riggedGlb = loaded;
+      if (glbCancelled) return;
+      if (loaded) {
+        loaded.root.position.copy(player.root.position);
+        loaded.root.rotation.copy(player.root.rotation);
+        scene.remove(player.root);
+        scene.add(loaded.root);
+        riggedGlb = loaded;
+      } else {
+        player.root.visible = true;
+      }
     });
 
     const onKeyDown = (e: KeyboardEvent) => {

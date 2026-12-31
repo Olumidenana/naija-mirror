@@ -144,16 +144,19 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
     ring.position.y = 0.01;
     scene.add(ring);
 
-    const char = createAvatarMesh(avatar);
-    scene.add(char.root);
-
+    // Load cached real rigged 3D human figure directly (NO flashing/glitching old character in between!)
+    let fallbackChar: ReturnType<typeof createAvatarMesh> | null = null;
     let riggedGlb: LoadedGLBAvatar | null = null;
     let glbCancelled = false;
     loadRiggedGLB('/models/player.glb', avatar).then((loaded) => {
-      if (glbCancelled || !loaded) return;
-      scene.remove(char.root);
-      scene.add(loaded.root);
-      riggedGlb = loaded;
+      if (glbCancelled) return;
+      if (loaded) {
+        scene.add(loaded.root);
+        riggedGlb = loaded;
+      } else {
+        fallbackChar = createAvatarMesh(avatar);
+        scene.add(fallbackChar.root);
+      }
     });
 
     let rafId = 0;
@@ -166,9 +169,9 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
       if (riggedGlb) {
         riggedGlb.root.rotation.y = Math.sin(elapsed * 0.7) * 0.55;
         riggedGlb.update(dt);
-      } else {
-        char.root.rotation.y = Math.sin(elapsed * 0.7) * 0.55;
-        animateAvatar(char, 0, elapsed);
+      } else if (fallbackChar) {
+        fallbackChar.root.rotation.y = Math.sin(elapsed * 0.7) * 0.55;
+        animateAvatar(fallbackChar, 0, elapsed);
       }
       renderer.render(scene, camera);
     };
