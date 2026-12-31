@@ -79,12 +79,42 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
   );
   const [activeEncounter, setActiveEncounter] = useState<WorldHotspot | null>(null);
   const [vehicleMode, setVehicleMode] = useState<'car' | 'okada' | null>(null);
+  const [activeTask, setActiveTask] = useState<{
+    emoji: string;
+    label: string;
+    secondsLeft: number;
+    totalSeconds: number;
+  } | null>(null);
 
   const zoneProfile = getZoneProfile(zone);
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3400);
+  };
+
+  /** Lagos Life-style automatic character action & travel countdown! */
+  const runTimedAction = (
+    emoji: string,
+    label: string,
+    durationSec: number,
+    onDone: () => void
+  ) => {
+    if (activeTask) return;
+    sound.playTap();
+    setActiveTask({ emoji, label, secondsLeft: durationSec, totalSeconds: durationSec });
+    const start = Date.now();
+    const interval = setInterval(() => {
+      const elapsedSec = (Date.now() - start) / 1000;
+      const rem = Math.max(0, durationSec - elapsedSec);
+      if (rem <= 0.05) {
+        clearInterval(interval);
+        setActiveTask(null);
+        onDone();
+      } else {
+        setActiveTask({ emoji, label, secondsLeft: rem, totalSeconds: durationSec });
+      }
+    }, 60);
   };
 
   // Simultaneous State-by-State Regional Nigerian Happenings!
@@ -213,21 +243,22 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
         label: 'Hustle (+₦10k)',
         x: 24,
         y: 56,
-        action: () => {
-          sound.playMessage();
-          onApplyAction(
-            { naira: 10000, peace: -8 },
-            { agency: 8, mentalResilience: -4 },
-            {},
-            {
-              scenarioId: 'home-hustle',
-              choiceId: 'home-laptop',
-              choiceLabel: 'Shipped remote hustle from apartment (+₦10k)',
-              durationMs: 3000,
-            }
-          );
-          showToast('💰 +₦10,000 landed! Slight mental battery drain (-8 Peace).');
-        },
+        action: () =>
+          runTimedAction('💻', 'Shipping remote hustle on laptop...', 3, () => {
+            sound.playMessage();
+            onApplyAction(
+              { naira: 10000, peace: -8 },
+              { agency: 8, mentalResilience: -4 },
+              {},
+              {
+                scenarioId: 'home-hustle',
+                choiceId: 'home-laptop',
+                choiceLabel: 'Shipped remote hustle from apartment (+₦10k)',
+                durationMs: 3000,
+              }
+            );
+            showToast('💰 +₦10,000 landed! Slight mental battery drain (-8 Peace).');
+          }),
       },
       {
         id: 'rest',
@@ -235,11 +266,12 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
         label: 'Rest & Breathe (+14 Peace)',
         x: 56,
         y: 66,
-        action: () => {
-          sound.playTap();
-          onApplyAction({ peace: 14 }, { mentalResilience: 10, boundaries: 6 }, {});
-          showToast('🧘‍♂️ Deep breath. Nervous system restored (+14 Peace).');
-        },
+        action: () =>
+          runTimedAction('🛋️', 'Resting & decompressing...', 2.5, () => {
+            sound.playMessage();
+            onApplyAction({ peace: 14 }, { mentalResilience: 10, boundaries: 6 }, {});
+            showToast('🧘‍♂️ Deep breath. Nervous system restored (+14 Peace).');
+          }),
       },
       {
         id: 'nepa-survive',
@@ -262,11 +294,12 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
         x: 78,
         y: 68,
         highlight: true,
-        action: () => {
-          sound.playReveal();
-          setScene('street');
-          showToast(`🏙️ Stepped out onto ${realCoords?.label ?? zoneProfile.shortLabel}!`);
-        },
+        action: () =>
+          runTimedAction('🚪', 'Walking out your front door...', 1.5, () => {
+            sound.playReveal();
+            setScene('street');
+            showToast(`🏙️ Stepped out onto ${realCoords?.label ?? zoneProfile.shortLabel}!`);
+          }),
       },
     ],
     street: [
@@ -308,16 +341,22 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
         x: 82,
         y: 56,
         highlight: completedSpots.includes('bus-park') && !completedSpots.includes('police-checkpoint'),
-        action: () => {
-          sound.playAlert();
-          setScene('checkpoint');
-          openModalSpot(
-            'police-checkpoint',
-            'Police Checkpoint',
-            '🚨',
-            'Handle the Nigerian roadblock your way'
-          );
-        },
+        action: () =>
+          runTimedAction(
+            vehicleMode === 'car' ? '🚗' : vehicleMode === 'okada' ? '🏍️' : '🚶',
+            'Heading to East Road Checkpoint...',
+            vehicleMode ? 1.8 : 2.6,
+            () => {
+              sound.playAlert();
+              setScene('checkpoint');
+              openModalSpot(
+                'police-checkpoint',
+                'Police Checkpoint',
+                '🚨',
+                'Handle the Nigerian roadblock your way'
+              );
+            }
+          ),
       },
       {
         id: 'plaza-go',
@@ -326,16 +365,22 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
         x: 74,
         y: 34,
         highlight: completedSpots.includes('police-checkpoint') && !completedSpots.includes('plaza-tower'),
-        action: () => {
-          sound.playTap();
-          setScene('plaza');
-          openModalSpot(
-            'plaza-tower',
-            'Naija Plaza & Elevator',
-            '🏢',
-            '1F Bank Queue • 2F Tech Hustle (+₦15k) • 3F NEPA Elevator'
-          );
-        },
+        action: () =>
+          runTimedAction(
+            vehicleMode === 'car' ? '🚗' : vehicleMode === 'okada' ? '🏍️' : '🚶',
+            'Traveling to Naija Plaza...',
+            vehicleMode ? 1.8 : 2.6,
+            () => {
+              sound.playTap();
+              setScene('plaza');
+              openModalSpot(
+                'plaza-tower',
+                'Naija Plaza & Elevator',
+                '🏢',
+                '1F Bank Queue • 2F Tech Hustle (+₦15k) • 3F NEPA Elevator'
+              );
+            }
+          ),
       },
       {
         id: 'gist-go',
@@ -352,11 +397,12 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
         label: 'Palliative Canopy',
         x: 24,
         y: 42,
-        action: () => {
-          sound.playTap();
-          setScene('palliative');
-          openModalSpot('palliative', 'Palliative Canopy', '🍚', '₦10,000 + 5kg rice bag temptation');
-        },
+        action: () =>
+          runTimedAction('🚶', 'Walking through crowd to Palliative Canopy...', 2.2, () => {
+            sound.playTap();
+            setScene('palliative');
+            openModalSpot('palliative', 'Palliative Canopy', '🍚', '₦10,000 + 5kg rice bag temptation');
+          }),
       },
       {
         id: 'airport-go',
@@ -364,11 +410,17 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
         label: 'Airport & Japa Gate',
         x: 16,
         y: 26,
-        action: () => {
-          sound.playReveal();
-          setScene('airport');
-          openModalSpot('airport-terminal', 'Nigerian Airport Terminal', '✈️', 'Fly interstate or face the Japa Gate');
-        },
+        action: () =>
+          runTimedAction(
+            vehicleMode === 'car' ? '🚗' : '🚕',
+            'Heading to International Airport Terminal...',
+            2.4,
+            () => {
+              sound.playReveal();
+              setScene('airport');
+              openModalSpot('airport-terminal', 'Nigerian Airport Terminal', '✈️', 'Fly interstate or face the Japa Gate');
+            }
+          ),
       },
       {
         id: 'polling-go',
@@ -377,11 +429,12 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
         x: 84,
         y: 74,
         highlight: completedSpots.length >= 3,
-        action: () => {
-          sound.playReveal();
-          setScene('polling');
-          openModalSpot('polling-unit', 'Polling Unit 014', '🗳️', 'Vote or Walk Out → Unlock Mirror');
-        },
+        action: () =>
+          runTimedAction('🚶', 'Walking to Polling Unit 014 queue...', 2.2, () => {
+            sound.playReveal();
+            setScene('polling');
+            openModalSpot('polling-unit', 'Polling Unit 014', '🗳️', 'Vote or Walk Out → Unlock Mirror');
+          }),
       },
     ],
     checkpoint: [
@@ -585,8 +638,36 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
         </div>
       )}
 
+      {/* LAGOS LIFE LIVE ACTION & TRAVEL COUNTDOWN OVERLAY */}
+      {activeTask && (
+        <div className="absolute inset-0 z-40 flex items-center justify-center p-5 pointer-events-none">
+          <div className="animate-pop-in w-full max-w-xs rounded-3xl bg-white/95 backdrop-blur-md border-2 border-white shadow-[0_18px_50px_rgba(0,0,0,0.45)] p-4 space-y-2.5 text-center">
+            <div className="flex items-center justify-between">
+              <span className="text-2xl animate-bounce">{activeTask.emoji}</span>
+              <span className="px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800 font-mono-hud text-xs font-extrabold">
+                {Math.ceil(activeTask.secondsLeft)}s
+              </span>
+            </div>
+            <p className="font-display text-sm font-extrabold text-slate-900 text-left">
+              {activeTask.label}
+            </p>
+            <div className="h-2.5 w-full rounded-full bg-slate-200 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-emerald-500 transition-all duration-75"
+                style={{
+                  width: `${Math.min(
+                    100,
+                    ((activeTask.totalSeconds - activeTask.secondsLeft) / activeTask.totalSeconds) * 100
+                  )}%`,
+                }}
+              />
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Interactive Glowing Hotspots Pinned Directly Onto the Spider-Verse Scene! */}
-      {!activeEncounter &&
+      {!activeEncounter && !activeTask &&
         currentPins.map((pin) => (
           <button
             key={pin.id}
