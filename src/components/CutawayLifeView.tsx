@@ -334,6 +334,22 @@ export const CutawayLifeView: React.FC<CutawayLifeViewProps> = ({
         </div>
       )}
 
+      {/* Clear Morning Mission Directive inside Apartment (So you ALWAYS know where you're heading!) */}
+      <div className="pointer-events-none fixed top-16 left-1/2 -translate-x-1/2 z-20 max-w-[92vw]">
+        <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-2xl bg-black/75 backdrop-blur-md border border-[#FACC15]/45 shadow-lg">
+          <span className="font-mono-hud text-[9px] font-extrabold text-[#FACC15] uppercase whitespace-nowrap">
+            🎯 7:30 AM MISSION
+          </span>
+          <span className="text-[10.5px] font-bold text-white truncate max-w-[230px] sm:max-w-none">
+            {naira < 2000
+              ? 'Wallet Low! Tap Laptop Desk (+₦8k) or Phone → Hustles'
+              : unreadCount > 0
+              ? `Check 📱 Phone (${unreadCount} new) → Walk out Front Door to Street`
+              : 'Walk onto the Front Doormat to start Mission 1 on your Nigerian street!'}
+          </span>
+        </div>
+      </div>
+
       {/* Minimal Vatar-Style Top Floating Bar */}
       <header className="absolute top-3 inset-x-3 z-20 flex items-center justify-between gap-2 pointer-events-none">
         <div className="pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-full bg-black/65 backdrop-blur-md border border-white/15">

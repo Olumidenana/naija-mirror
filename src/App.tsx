@@ -200,6 +200,121 @@ export default function App() {
     if (rec) setRecords((prev) => [...prev, rec]);
     if (spotId) {
       setCompletedSpots((prev) => (prev.includes(spotId) ? prev : [...prev, spotId]));
+
+      // DYNAMIC REACTIVE PHONE MESSAGES: New live messages arrive based on what you just did!
+      setThreads((prev) => {
+        const has = (id: string) => prev.some((t) => t.id === id);
+        const incoming: PhoneThread[] = [];
+
+        if (spotId === 'bus-park' && !has('empathy-student')) {
+          incoming.push({
+            id: 'empathy-student',
+            sender: 'Tunde (Junction Stranded) 🎒',
+            tag: 'Live Street Reality',
+            text: '“Bro abeg my phone died and transport just doubled. Can you spare ₦1,500 so I reach home? People keep calling me a scammer 😔”',
+            done: false,
+            choices: [
+              {
+                id: 'emp-help',
+                label: 'Send ₦1,500',
+                naira: -1500,
+                peace: 6,
+                mental: { mentalResilience: 8, agency: 8 },
+                civic: { institutionalTrust: 8, longTermism: 8 },
+                toast: '❤️ You kept your empathy alive despite hard times!',
+                choiceTag: 'signal-seeker',
+              },
+              {
+                id: 'emp-scam',
+                label: 'Suspect Scam',
+                peace: -2,
+                mental: { boundaries: 8, mentalResilience: -6 },
+                civic: { institutionalTrust: -12 },
+                toast: '🤨 Hardened street skepticism — survival armor up.',
+                choiceTag: 'disruptor-lean',
+              },
+              {
+                id: 'emp-numb',
+                label: 'Ignore (Too Tired)',
+                peace: 4,
+                mental: { boundaries: 6, mentalResilience: -10 },
+                civic: { civicGrit: -8 },
+                toast: '🫥 Emotional numbness: the environment drained your spare empathy.',
+                choiceTag: 'non-voter',
+              },
+            ],
+          });
+        }
+
+        if (spotId === 'police-checkpoint' && !has('police-followup')) {
+          const settled = rec?.choiceId === 'pol-c2';
+          incoming.push({
+            id: 'police-followup',
+            sender: 'Seyi (Best Friend) 💬',
+            tag: 'WhatsApp DM',
+            text: settled
+              ? '“Omo I heard you dropped ₦2k at East Road checkpoint 😂 That’s why nothing ever changes in this country—or you just wanted peace?”'
+              : '“Respect!! You actually stood your ground at East Road checkpoint without bribing! Most people would’ve paid ₦2k fast.”',
+            done: false,
+            choices: [
+              {
+                id: 'pol-f1',
+                label: '“Country wears you down”',
+                peace: 4,
+                mental: { mentalResilience: 6 },
+                civic: { institutionalTrust: -6 },
+                toast: '💭 Honest reflection on how daily friction erodes trust.',
+                choiceTag: 'boundary-keeper',
+              },
+              {
+                id: 'pol-f2',
+                label: '“We must fix the system”',
+                peace: -2,
+                mental: { agency: 10 },
+                civic: { civicGrit: 12, policyFocus: 8 },
+                toast: '🔥 Civic fire still burning!',
+                choiceTag: 'institutional-lean',
+              },
+            ],
+          });
+        }
+
+        if (spotId === 'palliative' && !has('election-eve-alert')) {
+          incoming.push({
+            id: 'election-eve-alert',
+            sender: 'Estate Security Broadcast 🚨',
+            tag: 'Election Eve Alert',
+            text: '“Unverified rumor of tension near Polling Unit 014 tomorrow morning. Are you still coming out to vote at 8 AM?”',
+            done: false,
+            choices: [
+              {
+                id: 'd5e-c1',
+                label: 'Yes — Going with Neighbours',
+                peace: -4,
+                mental: { agency: 12, signalClarity: 8 },
+                civic: { civicGrit: 16, institutionalTrust: 8 },
+                toast: '🗳️ Committed! Safety in numbers at Polling Unit 014.',
+                choiceTag: 'institutional-lean',
+              },
+              {
+                id: 'd5e-c2',
+                label: 'Stay Indoors (Protect Peace)',
+                peace: 10,
+                mental: { boundaries: 10 },
+                civic: { civicGrit: -18, institutionalTrust: -10 },
+                toast: '🏠 Staying safe indoors — quiet skepticism winning.',
+                choiceTag: 'non-voter',
+              },
+            ],
+          });
+        }
+
+        if (incoming.length > 0) {
+          sound.playMessage();
+          return [...incoming, ...prev];
+        }
+        return prev;
+      });
     }
   };
 

@@ -269,6 +269,28 @@ function buildReceipts(
   const picked = new Set(records.map((r) => r.choiceId));
   const receipts: ReceiptInsight[] = [];
 
+  // 0C. Environmental Erosion & Empathy Receipt (How Nigeria's daily friction reshaped your empathy!)
+  if (picked.has('emp-help')) {
+    receipts.push({
+      kicker: 'EMPATHY UNDER PRESSURE',
+      headline: 'Hard times didn’t kill your humanity',
+      detail:
+        'Even while navigating fuel queues, NEPA outages, and daily stress, you still spared ₦1,500 for a stranded stranger. You refuse to let a harsh environment make you cold.',
+      tone: 'strength',
+    });
+  } else if (picked.has('emp-scam') || picked.has('emp-numb')) {
+    receipts.push({
+      kicker: 'ENVIRONMENTAL EROSION',
+      headline:
+        picked.has('emp-scam')
+          ? 'The street taught you to assume every plea is a scam'
+          : 'Chronic stress quietly numbed your spare empathy',
+      detail:
+        'Living inside constant economic friction, propaganda, and broken promises slowly builds emotional armor. That skepticism isn’t cruelty—it’s how your mind defends itself from getting drained again.',
+      tone: 'exposed',
+    });
+  }
+
   // 0B. Airport / Japa Gate & Plaza Elevator Receipts
   if (picked.has('air-japa')) {
     receipts.push({

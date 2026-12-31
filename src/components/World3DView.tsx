@@ -158,12 +158,18 @@ export const World3DView: React.FC<World3DViewProps> = ({
       if (ev.effect === 'nepa-off') {
         setNepaBlackout(true);
         worldRef.current?.setNepaMode(true);
+        // Environmental Erosion: Sudden NEPA blackouts gradually drain mental peace & wear down patience!
+        onApplyAction({ peace: -3 }, { mentalResilience: -2 }, {});
+        pushBehavior('⚡ Environmental wear: NEPA outage (-3 Peace)');
         sound.playAlert();
       } else if (ev.effect === 'nepa-on') {
         setNepaBlackout(false);
         worldRef.current?.setNepaMode(false);
+        onApplyAction({ peace: 2 }, {}, {});
         sound.playMessage();
       } else if (ev.effect === 'alert') {
+        // Daily systemic friction slowly builds skepticism & drains calm
+        onApplyAction({ peace: -2 }, {}, { institutionalTrust: -2 });
         sound.playAlert();
       }
       setTimeout(() => setToast(null), 4400);
@@ -1042,6 +1048,22 @@ export const World3DView: React.FC<World3DViewProps> = ({
           {osmBadge}
         </span>
       </div>
+
+      {/* Low-Naira Hustle Reminder (So you're NEVER stuck when broke!) */}
+      {naira < 1500 && !openEncounter && !gameOver && (
+        <div className="absolute bottom-[154px] left-3 z-30">
+          <button
+            type="button"
+            onClick={() => {
+              sound.playTap();
+              onOpenPhone('home');
+            }}
+            className="animate-pop-in px-3 py-2 rounded-2xl bg-rose-500/90 hover:bg-rose-400 text-white font-mono-hud text-[10px] font-extrabold uppercase border border-white/60 shadow-xl cursor-pointer"
+          >
+            💸 Low Naira! Tap 📱 Phone → Hustles to Earn
+          </button>
+        </div>
+      )}
 
       {/* BOARD OKADA / DANFO / KEKE OR DROP-OFF ACTION PILL */}
       {(ridingBusIndex !== null || nearbyBusIndex !== null) && !openEncounter && (() => {
