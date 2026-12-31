@@ -19,7 +19,7 @@ import { CutawayLifeView } from './components/CutawayLifeView';
 import { World3DView } from './components/World3DView';
 import { MirrorReportView } from './components/MirrorReportView';
 import { NaijaPhoneOverlay, PhoneThread } from './components/NaijaPhoneOverlay';
-import { NigeriaMapOverlay } from './components/NigeriaMapOverlay';
+import { MapWaypoint, NigeriaMapOverlay } from './components/NigeriaMapOverlay';
 
 const INITIAL_THREADS: PhoneThread[] = [
   {
@@ -155,6 +155,7 @@ export default function App() {
   // Global Overlays accessible from BOTH Home & 3D Street!
   const [phoneOpen, setPhoneOpen] = useState<'home' | 'chat' | 'ballot' | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
+  const [customWaypoint, setCustomWaypoint] = useState<MapWaypoint | null>(null);
   const [travelBanner, setTravelBanner] = useState<{ mode: 'flight' | 'bus'; dest: string } | null>(
     null
   );
@@ -470,6 +471,8 @@ export default function App() {
           civic={civic}
           completedIds={completedSpots}
           unreadCount={unreadCount}
+          customWaypoint={customWaypoint}
+          onClearWaypoint={() => setCustomWaypoint(null)}
           onApplyAction={applyProgress}
           onOpenPhone={(tab) => setPhoneOpen(tab)}
           onOpenMap={() => setMapOpen(true)}
@@ -535,8 +538,13 @@ export default function App() {
           onSelectZone={(z, coords) => {
             setZone(z);
             setRealCoords(coords);
+            setCustomWaypoint(null);
           }}
-          onUseGpsCoords={(coords) => setRealCoords(coords)}
+          onUseGpsCoords={(coords) => {
+            setRealCoords(coords);
+            setCustomWaypoint(null);
+          }}
+          onSetWaypoint={(wp) => setCustomWaypoint(wp)}
           onGoHome={() => {
             setMapOpen(false);
             setScreen('home');

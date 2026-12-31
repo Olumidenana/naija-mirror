@@ -1678,7 +1678,15 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
       }
 
       if (!blocked) {
-        v.mesh.position.x += v.speed * v.direction * dt;
+        // Smart driver awareness: slow down cleanly if player is standing visible ahead in the lane (unless player darts right into the car!)
+        const pAhead = (playerX - v.mesh.position.x) * v.direction;
+        const pLat = Math.abs(playerZ - v.mesh.position.z);
+        const speedMul =
+          pAhead > v.halfLen + 0.8 && pAhead < v.halfLen + 6.5 && pLat < v.halfWid + 0.65
+            ? 0.25
+            : 1.0;
+
+        v.mesh.position.x += v.speed * speedMul * v.direction * dt;
         // Tires stay cleanly ON TOP of asphalt (y >= 0.035) with subtle engine suspension bounce!
         v.mesh.position.y = 0.035 + Math.abs(Math.sin(elapsed * 14 + idx * 1.7)) * 0.035;
         // GTA-Style Dynamic Traffic Bubble: keep Danfos, Kekes, Okadas & Propaganda Van streaming around the player anywhere in Nigeria!
@@ -1782,10 +1790,22 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
           p.maxX = p.avatar.root.position.x + 18;
         }
 
+        // Smart Pedestrian Steering Avoidance: smoothly sidestep around the player instead of walking straight into them!
+        const dxToPlayer = p.avatar.root.position.x - playerX;
+        const dzToPlayer = p.avatar.root.position.z - playerZ;
+        const distToPlayer = Math.hypot(dxToPlayer, dzToPlayer);
+        let steerZ = 0;
+        if (distToPlayer > 0.1 && distToPlayer < 2.6) {
+          // Curve gently to whichever side of the player is clearer
+          const side = dzToPlayer >= 0 ? 1 : -1;
+          steerZ = side * 2.1 * dt;
+        }
+
         p.avatar.root.position.x += p.speed * p.direction * dt;
+        p.avatar.root.position.z += steerZ;
         if (p.avatar.root.position.x > p.maxX) p.direction = -1;
         if (p.avatar.root.position.x < p.minX) p.direction = 1;
-        p.avatar.root.rotation.y = p.direction === 1 ? Math.PI / 2 : -Math.PI / 2;
+        p.avatar.root.rotation.y = Math.atan2(p.speed * p.direction, steerZ * 8);
         animateAvatar(p.avatar, p.isBusRusher ? 1.2 : 0.75, elapsed + idx);
       }
     });

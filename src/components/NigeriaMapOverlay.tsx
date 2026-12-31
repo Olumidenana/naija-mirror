@@ -20,11 +20,19 @@ function latLngToTile(lat: number, lng: number, zoom: number) {
   return { x, y };
 }
 
+export interface MapWaypoint {
+  label: string;
+  x: number;
+  z: number;
+  distanceMeters: number;
+}
+
 interface NigeriaMapOverlayProps {
   currentZone: NigeriaZone;
   realCoords: RealLocationCoords | null;
   onSelectZone: (zone: NigeriaZone, coords: RealLocationCoords) => void;
   onUseGpsCoords: (coords: RealLocationCoords) => void;
+  onSetWaypoint?: (wp: MapWaypoint) => void;
   onGoToStreet: () => void;
   onGoHome: () => void;
   onClose: () => void;
@@ -67,6 +75,7 @@ export const NigeriaMapOverlay: React.FC<NigeriaMapOverlayProps> = ({
   realCoords,
   onSelectZone,
   onUseGpsCoords,
+  onSetWaypoint,
   onGoToStreet,
   onGoHome,
   onClose,
@@ -76,6 +85,7 @@ export const NigeriaMapOverlay: React.FC<NigeriaMapOverlayProps> = ({
   const [searchQuery, setSearchQuery] = useState('');
   const [searching, setSearching] = useState(false);
   const [searchResults, setSearchResults] = useState<RealLocationCoords[]>([]);
+  const [pinnedSpot, setPinnedSpot] = useState<{ pctX: number; pctY: number; wp: MapWaypoint } | null>(null);
 
   const activeCoords = realCoords ?? ZONE_REAL_COORDS[currentZone];
   const satTile = latLngToTile(activeCoords.lat, activeCoords.lng, 16);
@@ -236,9 +246,32 @@ export const NigeriaMapOverlay: React.FC<NigeriaMapOverlayProps> = ({
         )}
       </div>
 
-      {/* LIVE LABELED SATELLITE VIEW OR REAL 36-STATE MAP OF NIGERIA */}
+      {/* LIVE LABELED SATELLITE VIEW (TAP ANYWHERE TO DROP A LIVE GPS WAYPOINT!) OR REAL 36-STATE MAP */}
       {mapMode === 'satellite' ? (
-        <div className="max-w-xl w-full mx-auto flex-1 my-3 relative rounded-[30px] bg-black border-2 border-[#FACC15]/45 overflow-hidden shadow-2xl min-h-[300px]">
+        <div
+          onClick={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const pctX = ((e.clientX - rect.left) / rect.width) * 100;
+            const pctY = ((e.clientY - rect.top) / rect.height) * 100;
+            // Convert click offset from center (50%, 50%) into real meters (3x3 zoom-16 span ~ 1800m -> 1% ~ 18m, world scale 0.28)
+            const metersE = (pctX - 50) * 12;
+            const metersS = (pctY - 50) * 12;
+            const distM = Math.max(8, Math.round(Math.hypot(metersE, metersS)));
+            const dirNS = metersS < -15 ? 'N' : metersS > 15 ? 'S' : '';
+            const dirEW = metersE > 15 ? 'E' : metersE < -15 ? 'W' : '';
+            const wp: MapWaypoint = {
+              label: `Pin (${distM}m ${dirNS}${dirEW || 'Ahead'})`,
+              x: metersE * 0.28,
+              z: metersS * 0.28,
+              distanceMeters: distM,
+            };
+            sound.playTap();
+            setPinnedSpot({ pctX, pctY, wp });
+            onSetWaypoint?.(wp);
+            setGpsStatus(`🧭 Waypoint pinned ${distM}m ${dirNS}${dirEW} — tap "Drop Into 3D Street" to follow GPS!`);
+          }}
+          className="max-w-xl w-full mx-auto flex-1 my-3 relative rounded-[30px] bg-black border-2 border-[#FACC15]/45 overflow-hidden shadow-2xl min-h-[300px] cursor-crosshair"
+        >
           {/* Base Layer: 3x3 Live Esri Satellite Imagery */}
           <div className="absolute inset-0 grid grid-cols-3 grid-rows-3">
             {[-1, 0, 1].map((dy) =>
@@ -274,10 +307,23 @@ export const NigeriaMapOverlay: React.FC<NigeriaMapOverlayProps> = ({
             <span className="w-5 h-5 rounded-full bg-emerald-400 border-2 border-white shadow-[0_0_20px_#10B981] animate-pulse" />
           </div>
 
+          {/* User-Dropped Coordinate Waypoint Pin */}
+          {pinnedSpot && (
+            <div
+              style={{ left: `${pinnedSpot.pctX}%`, top: `${pinnedSpot.pctY}%` }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 flex flex-col items-center pointer-events-none z-30 animate-pop-in"
+            >
+              <span className="px-2 py-0.5 rounded-full bg-[#FACC15] text-slate-950 border border-black font-mono-hud text-[9.5px] font-extrabold shadow-lg whitespace-nowrap mb-0.5">
+                🧭 {pinnedSpot.wp.label}
+              </span>
+              <span className="w-4 h-4 rounded-full bg-rose-500 border-2 border-white shadow-lg animate-ping" />
+            </div>
+          )}
+
           {/* Destination Mission Guide Tag */}
           <div className="absolute top-2.5 left-3 right-3 flex justify-between items-center pointer-events-none z-20">
             <span className="px-2.5 py-1 rounded-full bg-black/80 border border-emerald-400/40 font-mono-hud text-[9px] font-bold text-emerald-300">
-              🎯 Follow the Gold GPS Line on the 3D Street to your next Mission
+              🧭 Tap ANY spot on the map to drop a live GPS Waypoint Pin!
             </span>
           </div>
 

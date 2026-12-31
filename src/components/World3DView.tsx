@@ -10,6 +10,7 @@ import { loadRiggedGLB, LoadedGLBAvatar } from '../game3d/loadRiggedAvatar';
 import { buildNigerianWorld, WorldController, WorldHotspot } from '../game3d/buildWorld';
 import { buildOsmNeighborhood3D, RealLocationCoords, ZONE_REAL_COORDS } from '../game3d/osmTo3D';
 import { RealtimeWorldClient, RemotePlayerState } from '../multiplayer/realtimeWorld';
+import { MapWaypoint } from './NigeriaMapOverlay';
 import { EncounterOutcome, WorldEncounterModal } from './WorldEncounterModal';
 import { sound } from '../utils/sound';
 
@@ -25,6 +26,8 @@ interface World3DViewProps {
   civic: CivicAxes;
   completedIds: string[];
   unreadCount: number;
+  customWaypoint?: MapWaypoint | null;
+  onClearWaypoint?: () => void;
   onApplyAction: (
     deltas: { naira?: number; peace?: number; hunger?: number },
     m: Partial<MentalAxes>,
@@ -50,6 +53,8 @@ export const World3DView: React.FC<World3DViewProps> = ({
   civic,
   completedIds,
   unreadCount,
+  customWaypoint = null,
+  onClearWaypoint,
   onApplyAction,
   onOpenPhone,
   onOpenMap,
@@ -79,6 +84,9 @@ export const World3DView: React.FC<World3DViewProps> = ({
   const [osmBadge, setOsmBadge] = useState<string>('Loading OpenStreetMap neighborhood...');
   const [onlinePeers, setOnlinePeers] = useState<RemotePlayerState[]>([]);
   const [peersPanelOpen, setPeersPanelOpen] = useState(false);
+  const [feedOpen, setFeedOpen] = useState(false);
+  const [selectedTarget, setSelectedTarget] = useState<{ label: string; x: number; z: number } | null>(null);
+  const selectedTargetRef = useRef<{ label: string; x: number; z: number } | null>(null);
   const [voiceOn, setVoiceOn] = useState(false);
   const [chatInput, setChatInput] = useState('');
   const realtimeRef = useRef<RealtimeWorldClient | null>(null);
@@ -135,6 +143,18 @@ export const World3DView: React.FC<World3DViewProps> = ({
   useEffect(() => {
     crouchToggleRef.current = crouchToggle;
   }, [crouchToggle]);
+
+  useEffect(() => {
+    if (customWaypoint) {
+      const t = { label: customWaypoint.label, x: customWaypoint.x, z: customWaypoint.z };
+      setSelectedTarget(t);
+      selectedTargetRef.current = t;
+    }
+  }, [customWaypoint]);
+
+  useEffect(() => {
+    selectedTargetRef.current = selectedTarget;
+  }, [selectedTarget]);
 
   // C key toggles Crouch/Squat; Space jumps when not at a landmark!
   useEffect(() => {
@@ -780,30 +800,23 @@ export const World3DView: React.FC<World3DViewProps> = ({
         streamChunkAt(player.root.position.x, player.root.position.z);
       }
 
-      // GTA Story Mission Order (Morning Commute -> Police Checkpoint -> Plaza Hustle -> Gist -> Palliative -> Polling Unit!)
-      const missionOrder: WorldHotspot['id'][] = [
-        'bus-park',
-        'police-checkpoint',
-        'plaza-tower',
-        'gist-square',
-        'palliative',
-        'polling-unit',
-      ];
-      const nextMissionId =
-        missionOrder.find((id) => !completedIdsRef.current.includes(id)) ?? 'polling-unit';
-      const nextTarget =
-        world.hotspots.find((h) => h.id === nextMissionId) ??
-        world.hotspots[world.hotspots.length - 1];
+      // Free-Roam Navigation Target: Uses your Tap-to-Pin Map Waypoint OR chosen "Happening Now" city event!
+      const chosenNav = selectedTargetRef.current;
+      const defaultTarget =
+        world.hotspots.find((h) => !completedIdsRef.current.includes(h.id)) ??
+        world.hotspots[0];
+      const navX = chosenNav ? chosenNav.x : defaultTarget.x;
+      const navZ = chosenNav ? chosenNav.z : defaultTarget.z;
 
-      // Point 3D Golden Guide Arrow + Update Glowing GTA 3D GPS Route Line on the Street!
+      // Point 3D Golden Guide Arrow + Update Glowing GPS Route Line on the Street!
       world.guideArrow.position.set(player.root.position.x, 0.15, player.root.position.z);
       world.guideArrow.rotation.y = Math.atan2(
-        nextTarget.x - player.root.position.x,
-        nextTarget.z - player.root.position.z
+        navX - player.root.position.x,
+        navZ - player.root.position.z
       );
       const gpsAttr = world.gpsRouteLine.geometry.attributes.position as THREE.BufferAttribute;
       gpsAttr.setXYZ(0, player.root.position.x, 0.16, player.root.position.z);
-      gpsAttr.setXYZ(1, nextTarget.x, 0.16, nextTarget.z);
+      gpsAttr.setXYZ(1, navX, 0.16, navZ);
       gpsAttr.needsUpdate = true;
 
       // Throttle minimap state update slightly
@@ -1026,32 +1039,31 @@ export const World3DView: React.FC<World3DViewProps> = ({
           <span className="text-emerald-600 font-mono-hud text-[10.5px]">🔋 {peace}%</span>
         </button>
 
-        {/* Center Pill: Live Mission Progress */}
+        {/* Center Pill: Free-Roam "Happening Now" City Feed / Active Waypoint Distance */}
         {(() => {
-          const missions = [
-            { id: 'bus-park', title: 'Bus Park', x: -12, z: 10.6 },
-            { id: 'police-checkpoint', title: 'Checkpoint', x: 24, z: 0 },
-            { id: 'plaza-tower', title: 'Naija Plaza', x: 24, z: -10.4 },
-            { id: 'gist-square', title: 'Gist Square', x: 0, z: -8.6 },
-            { id: 'palliative', title: 'Palliative', x: 13, z: -10.8 },
-            { id: 'polling-unit', title: 'Polling Unit', x: 13, z: 10.8 },
-          ];
-          const idx = missions.findIndex((m) => !completedIds.includes(m.id));
-          const activeM = idx >= 0 ? missions[idx] : missions[missions.length - 1];
-          const stepNum = idx >= 0 ? idx + 1 : missions.length;
+          const activeNav = selectedTarget ?? { label: 'Happening Now', x: 13, z: -10.8 };
           const distM = Math.max(
             1,
-            Math.round(Math.hypot(activeM.x - playerMapPos.x, activeM.z - playerMapPos.z))
+            Math.round(Math.hypot(activeNav.x - playerMapPos.x, activeNav.z - playerMapPos.z) / 0.28)
           );
           return (
-            <div className="pointer-events-auto hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/92 text-slate-900 shadow-[0_4px_20px_rgba(15,23,42,0.12)] border border-white">
+            <button
+              type="button"
+              onClick={() => {
+                sound.playTap();
+                setFeedOpen((o) => !o);
+              }}
+              className="pointer-events-auto flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/94 hover:bg-white text-slate-900 shadow-[0_4px_20px_rgba(15,23,42,0.12)] border border-white cursor-pointer transition"
+              title="See what is happening around your Nigerian city"
+            >
               <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-              <span className="font-mono-hud text-[10px] font-extrabold text-amber-600">
-                M{stepNum}/6
+              <span className="font-display text-xs font-extrabold truncate max-w-[130px] sm:max-w-[190px]">
+                {selectedTarget ? `🧭 ${selectedTarget.label}` : '📢 Happening Now'}
               </span>
-              <span className="font-display text-xs font-extrabold">{activeM.title}</span>
-              <span className="font-mono-hud text-[10px] text-slate-500">{distM}m</span>
-            </div>
+              {selectedTarget && (
+                <span className="font-mono-hud text-[10px] font-bold text-emerald-700">{distM}m</span>
+              )}
+            </button>
           );
         })()}
 
@@ -1156,6 +1168,72 @@ export const World3DView: React.FC<World3DViewProps> = ({
           −
         </button>
       </div>
+
+      {/* FREE-ROAM "HAPPENING NOW IN YOUR CITY" LIVE FEED DRAWER (Zero Tunnel Vision!) */}
+      {feedOpen && (
+        <div className="absolute top-[64px] left-1/2 -translate-x-1/2 z-40 w-72 sm:w-80 rounded-3xl bg-white/95 backdrop-blur-md border border-white shadow-2xl p-3.5 space-y-2 text-slate-900 animate-pop-in">
+          <div className="flex items-center justify-between">
+            <span className="font-display text-xs font-extrabold">
+              📢 Happening Now in {zoneProfile.shortLabel}
+            </span>
+            <button
+              type="button"
+              onClick={() => setFeedOpen(false)}
+              className="text-xs font-bold text-slate-400 hover:text-slate-800 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+          <p className="text-[10.5px] text-slate-500">
+            Tap any live happening to point your GPS route there — or explore freely at your own pace:
+          </p>
+          <div className="space-y-1.5 max-h-52 overflow-y-auto">
+            {(worldRef.current?.hotspots ?? []).slice(0, 10).map((spot, idx) => {
+              const distM = Math.max(
+                1,
+                Math.round(Math.hypot(spot.x - playerMapPos.x, spot.z - playerMapPos.z) / 0.28)
+              );
+              return (
+                <button
+                  key={`${spot.id}_${idx}`}
+                  type="button"
+                  onClick={() => {
+                    sound.playTap();
+                    setSelectedTarget({ label: spot.label, x: spot.x, z: spot.z });
+                    setFeedOpen(false);
+                    setToast(`🧭 GPS set to ${spot.label} (${distM}m away)`);
+                    setTimeout(() => setToast(null), 2400);
+                  }}
+                  className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-2xl bg-slate-100 hover:bg-emerald-50 text-left transition cursor-pointer"
+                >
+                  <div className="min-w-0">
+                    <p className="text-xs font-extrabold text-slate-900 truncate">
+                      {spot.emoji} {spot.label}
+                    </p>
+                    <p className="text-[9.5px] text-slate-500 truncate">{spot.subtitle}</p>
+                  </div>
+                  <span className="font-mono-hud text-[10px] font-extrabold text-emerald-700 shrink-0">
+                    {distM}m
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          {selectedTarget && (
+            <button
+              type="button"
+              onClick={() => {
+                setSelectedTarget(null);
+                onClearWaypoint?.();
+                setFeedOpen(false);
+              }}
+              className="w-full py-1.5 rounded-xl bg-slate-200 hover:bg-slate-300 text-[10.5px] font-bold text-slate-700 cursor-pointer"
+            >
+              Clear GPS Route
+            </button>
+          )}
+        </div>
+      )}
 
       {/* LIVE MULTIPLAYER MEET-UP & STREET CHAT DRAWER */}
       {peersPanelOpen && (
