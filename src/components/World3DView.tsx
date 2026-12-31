@@ -230,14 +230,27 @@ export const World3DView: React.FC<World3DViewProps> = ({
     const height = mount.clientHeight || window.innerHeight;
 
     const scene = new THREE.Scene();
-    const camera = new THREE.PerspectiveCamera(52, width / height, 0.1, 140);
+    const camera = new THREE.PerspectiveCamera(52, width / height, 0.1, 260);
     camera.position.set(0, 10, 15);
 
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+    // Generate real IBL Environment Reflection Map so cars, windshields, glass towers & characters catch golden sky reflections!
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const envScene = new THREE.Scene();
+    envScene.background = new THREE.Color('#FDE68A');
+    const envLight1 = new THREE.HemisphereLight('#FFFBEB', '#1E293B', 2.0);
+    envScene.add(envLight1);
+    const envRT = pmrem.fromScene(envScene, 0.04);
+    scene.environment = envRT.texture;
+    pmrem.dispose();
 
     mount.innerHTML = '';
     mount.appendChild(renderer.domElement);

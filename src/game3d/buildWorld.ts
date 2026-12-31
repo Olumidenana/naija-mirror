@@ -691,26 +691,107 @@ function makeBeacon(color: string, x: number, z: number): THREE.Mesh {
   return ring;
 }
 
+/** Procedural high-detail Nigerian asphalt texture (aggregate grit + tire tracks) */
+function makeAsphaltTexture(): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  ctx.fillStyle = '#4A4641';
+  ctx.fillRect(0, 0, 256, 256);
+
+  // Subtle dark tire wear bands
+  ctx.fillStyle = 'rgba(20,18,16,0.22)';
+  ctx.fillRect(0, 44, 256, 38);
+  ctx.fillRect(0, 174, 256, 38);
+
+  // Fine asphalt stone grit & sunlit dust speckles
+  for (let i = 0; i < 2400; i++) {
+    const x = (i * 73) % 256;
+    const y = (i * 139 + Math.floor(i / 256) * 29) % 256;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(235,215,185,0.12)' : 'rgba(15,15,15,0.18)';
+    ctx.fillRect(x, y, 2, 2);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(32, 2);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/** Procedural Golden-Hour & Starry-Night Sky Dome textures for GTA-style atmospheric depth */
+function makeSkyDomeTexture(isNight: boolean): THREE.CanvasTexture {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d')!;
+  const grad = ctx.createLinearGradient(0, 0, 0, 256);
+  if (isNight) {
+    grad.addColorStop(0.0, '#040712');
+    grad.addColorStop(0.45, '#0B132B');
+    grad.addColorStop(0.78, '#1C2541');
+    grad.addColorStop(1.0, '#0F172A');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+    // Subtle stars
+    ctx.fillStyle = 'rgba(255,255,255,0.75)';
+    for (let i = 0; i < 140; i++) {
+      ctx.fillRect((i * 83) % 512, (i * 41) % 135, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1);
+    }
+  } else {
+    grad.addColorStop(0.0, '#1D4ED8');
+    grad.addColorStop(0.32, '#38BDF8');
+    grad.addColorStop(0.62, '#FDE68A');
+    grad.addColorStop(0.82, '#FDBA74');
+    grad.addColorStop(1.0, '#D6B88C');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 256);
+    // Glowing golden afternoon sun halo
+    const sunG = ctx.createRadialGradient(360, 148, 4, 360, 148, 56);
+    sunG.addColorStop(0, 'rgba(255,253,230,1)');
+    sunG.addColorStop(0.35, 'rgba(254,240,138,0.65)');
+    sunG.addColorStop(1, 'rgba(254,240,138,0)');
+    ctx.fillStyle = sunG;
+    ctx.fillRect(300, 90, 120, 120);
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw'): WorldController {
-  // WARM SUN-DRENCHED ANIME-LAGOS GOLDEN AFTERNOON ATMOSPHERE!
+  // WARM SUN-DRENCHED GTA / ANIME-LAGOS GOLDEN AFTERNOON SKY DOME & ATMOSPHERE!
   const dayBg = new THREE.Color('#E8C99B');
   const nepaBg = new THREE.Color('#090C12');
   scene.background = dayBg;
-  scene.fog = new THREE.Fog(dayBg, 38, 120);
+  scene.fog = new THREE.Fog(dayBg, 46, 155);
+
+  const daySkyTex = makeSkyDomeTexture(false);
+  const nightSkyTex = makeSkyDomeTexture(true);
+  const skyDomeMat = new THREE.MeshBasicMaterial({ map: daySkyTex, side: THREE.BackSide, fog: false });
+  const skyDome = new THREE.Mesh(new THREE.SphereGeometry(210, 24, 16), skyDomeMat);
+  scene.add(skyDome);
 
   const hemi = new THREE.HemisphereLight('#FFFBEB', '#785A3C', 1.15);
   scene.add(hemi);
 
   // Low golden-hour Nigerian sun casting dramatic long warm shadows across the street!
-  const sun = new THREE.DirectionalLight('#FFE4B5', 1.95);
+  const sun = new THREE.DirectionalLight('#FFE4B5', 2.05);
   sun.position.set(26, 22, 14);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  sun.shadow.camera.left = -38;
-  sun.shadow.camera.right = 38;
-  sun.shadow.camera.top = 38;
-  sun.shadow.camera.bottom = -38;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.camera.left = -42;
+  sun.shadow.camera.right = 42;
+  sun.shadow.camera.top = 42;
+  sun.shadow.camera.bottom = -42;
   scene.add(sun);
+
+  // Subtle cool-sky cinematic rim light so avatars & sculpted cars pop off the street!
+  const rimLight = new THREE.DirectionalLight('#93C5FD', 0.55);
+  rimLight.position.set(-22, 14, -20);
+  scene.add(rimLight);
 
   const warmLights: THREE.PointLight[] = [];
   [
@@ -735,21 +816,17 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
   ground.receiveShadow = true;
   scene.add(ground);
 
-  // Central East-West Sunlit Dusty Asphalt Road
-  const road = new THREE.Mesh(
-    new THREE.PlaneGeometry(340, 8.2),
-    new THREE.MeshStandardMaterial({ color: '#57534E', roughness: 0.9 })
-  );
+  // Central East-West Sunlit Gritty Nigerian Asphalt Road (Procedural aggregate & tire wear!)
+  const asphaltTex = makeAsphaltTexture();
+  const roadMat = new THREE.MeshStandardMaterial({ map: asphaltTex, roughness: 0.86, metalness: 0.04 });
+  const road = new THREE.Mesh(new THREE.PlaneGeometry(340, 8.2), roadMat);
   road.rotation.x = -Math.PI / 2;
   road.position.y = 0.02;
   road.receiveShadow = true;
   scene.add(road);
 
   // Intersecting North-South City Avenue
-  const crossRoad = new THREE.Mesh(
-    new THREE.PlaneGeometry(7.2, 340),
-    new THREE.MeshStandardMaterial({ color: '#57534E', roughness: 0.9 })
-  );
+  const crossRoad = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 340), roadMat);
   crossRoad.rotation.x = -Math.PI / 2;
   crossRoad.position.set(0, 0.018, 0);
   crossRoad.receiveShadow = true;
@@ -1481,17 +1558,23 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
   let currentIsNepaOff = false;
 
   const applyEnvironment = () => {
-    // 1. SKY & SUN depend ONLY on Day vs Night (NEPA cannot switch off the sun!)
+    // 1. SKY DOME & SUN depend ONLY on Day vs Night (NEPA cannot switch off the sun!)
     if (currentIsNight) {
+      skyDomeMat.map = nightSkyTex;
+      skyDomeMat.needsUpdate = true;
       scene.background = nepaBg;
-      scene.fog = new THREE.Fog(nepaBg, 18, 65);
-      hemi.intensity = 0.28;
-      sun.intensity = 0.24;
+      scene.fog = new THREE.Fog(nepaBg, 22, 85);
+      hemi.intensity = 0.3;
+      sun.intensity = 0.28;
+      rimLight.intensity = 0.22;
     } else {
+      skyDomeMat.map = daySkyTex;
+      skyDomeMat.needsUpdate = true;
       scene.background = dayBg;
-      scene.fog = new THREE.Fog(dayBg, 38, 120);
+      scene.fog = new THREE.Fog(dayBg, 46, 155);
       hemi.intensity = 1.15;
-      sun.intensity = 1.95;
+      sun.intensity = 2.05;
+      rimLight.intensity = 0.55;
     }
 
     // 2. ELECTRIC GRID (NEPA) controls building windows, streetlamps & generators!
@@ -1519,6 +1602,8 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
   };
 
   const update = (dt: number, elapsed: number, playerX = 0, playerZ = 0) => {
+    // Keep the Sky Dome centered on the player so the golden horizon always surrounds you!
+    skyDome.position.set(playerX, 0, playerZ);
     // When NEPA is off, the red Nigerian generator visibly vibrates ("I Better Pass My Neighbor"!)
     if (currentIsNepaOff) {
       gen.position.x = 4.5 + Math.sin(elapsed * 55) * 0.03;
