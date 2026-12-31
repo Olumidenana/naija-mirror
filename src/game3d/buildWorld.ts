@@ -50,6 +50,15 @@ export interface WalkingPedestrian {
     targetZ: number;
     riceBag: THREE.Mesh;
   };
+  buildingExiter?: {
+    doorX: number;
+    doorZ: number;
+    streetX: number;
+    streetZ: number;
+    walkDir: 1 | -1;
+    phase: 'exiting' | 'strolling';
+    timer: number;
+  };
   bumpLine: string;
 }
 
@@ -1526,6 +1535,39 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
       maxX: -17,
       bumpLine: '🗣️ FUEL QUEUE: "3 hours for fuel station, still no pump!"',
     },
+    // BUSTLING ISLAND CROWD: Citizens physically walking OUT of Naija Plaza, Apartment, and Shopfronts!
+    ...([
+      { doorX: 24.0, doorZ: -11.4, streetX: 24.0, streetZ: -5.4, dir: -1 as const, skin: '#5C3422', headwear: 'lowcut' as const, outfit: 'corporate' as const, color: '#0EA5E9', bump: '🗣️ OFFICE WORKER: "Just left Naija Plaza! Bank queue nearly finish me!"' },
+      { doorX: -12.0, doorZ: -10.5, streetX: -12.0, streetZ: -5.2, dir: 1 as const, skin: '#7C4830', headwear: 'afro' as const, outfit: 'tech' as const, color: '#10B981', bump: '🗣️ NEIGHBOUR: "Morning! NEPA took light again, I dey head out!"' },
+      { doorX: -22.0, doorZ: 7.4, streetX: -22.0, streetZ: 5.2, dir: 1 as const, skin: '#3E2216', headwear: 'fila' as const, outfit: 'native' as const, color: '#FACC15', bump: '🗣️ SHOPPER: "Prices inside this plaza don double since last week o!"' },
+      { doorX: 5.8, doorZ: 10.1, streetX: 5.8, streetZ: 5.4, dir: -1 as const, skin: '#A46A49', headwear: 'redcap' as const, outfit: 'corporate' as const, color: '#7C3AED', bump: '🗣️ TRADER: "Island busy today! Everybody dey hustle!"' },
+      { doorX: 22.0, doorZ: 7.6, streetX: 22.0, streetZ: 5.3, dir: -1 as const, skin: '#5C3422', headwear: 'bucket' as const, outfit: 'nysc' as const, color: '#4D7C0F', bump: '🗣️ CORPER: "Just stepped out of the shop — abeg which way to Bus Park?"' },
+    ].map((cfg, bIdx) => {
+      const av = createAvatarMesh({
+        skinTone: cfg.skin,
+        headwear: cfg.headwear,
+        outfit: cfg.outfit,
+        outfitColor: cfg.color,
+      });
+      av.root.position.set(cfg.doorX, 0, cfg.doorZ);
+      return {
+        avatar: av,
+        speed: 2.3 + (bIdx % 3) * 0.35,
+        direction: cfg.dir,
+        minX: -32,
+        maxX: 32,
+        buildingExiter: {
+          doorX: cfg.doorX,
+          doorZ: cfg.doorZ,
+          streetX: cfg.streetX,
+          streetZ: cfg.streetZ,
+          walkDir: cfg.dir,
+          phase: 'exiting' as const,
+          timer: bIdx * 1.4,
+        },
+        bumpLine: cfg.bump,
+      };
+    })),
   ];
   pedestrians[0].avatar.root.position.set(-14, 0, -5.0);
   pedestrians[1].avatar.root.position.set(12, 0, 5.0);
@@ -1711,6 +1753,33 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
           p.avatar.root.position.z += (dz / dist) * step;
           p.avatar.root.rotation.y = Math.atan2(dx, dz);
           animateAvatar(p.avatar, 1.0, elapsed + idx);
+        }
+      } else if (p.buildingExiter) {
+        // Citizens physically walking OUT of buildings (Plaza, Apartment, Shops) onto the busy sidewalk!
+        const be = p.buildingExiter;
+        if (be.phase === 'exiting') {
+          const dx = be.streetX - p.avatar.root.position.x;
+          const dz = be.streetZ - p.avatar.root.position.z;
+          const dist = Math.hypot(dx, dz);
+          if (dist < 0.35) {
+            be.phase = 'strolling';
+            be.timer = 9 + (idx % 4) * 2.5;
+          } else {
+            p.avatar.root.position.x += (dx / dist) * p.speed * dt;
+            p.avatar.root.position.z += (dz / dist) * p.speed * dt;
+            p.avatar.root.rotation.y = Math.atan2(dx, dz);
+            animateAvatar(p.avatar, 0.85, elapsed + idx);
+          }
+        } else {
+          p.avatar.root.position.x += p.speed * be.walkDir * dt;
+          p.avatar.root.rotation.y = be.walkDir === 1 ? Math.PI / 2 : -Math.PI / 2;
+          animateAvatar(p.avatar, 0.85, elapsed + idx);
+          be.timer -= dt;
+          if (be.timer <= 0) {
+            // Fresh citizen steps out of the building doorway next!
+            p.avatar.root.position.set(be.doorX, 0, be.doorZ);
+            be.phase = 'exiting';
+          }
         }
       } else {
         // GTA-Style Living Citizen Crowd Bubble: keep sidewalks bustling everywhere you travel in Nigeria!

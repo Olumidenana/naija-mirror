@@ -4,6 +4,7 @@ import { Zap, Hand, CheckCircle2, Heart, Activity, RotateCcw, Eye, Home, Compass
 import { AvatarConfig } from '../types/avatar';
 import { CivicAxes, DecisionRecord, MentalAxes, NigeriaZone } from '../types/game';
 import { getZoneProfile } from '../data/zones';
+import { REGIONAL_LIVE_EVENTS } from '../data/regionalEvents';
 import { animateAvatar, createAvatarMesh } from '../game3d/buildAvatar';
 import { loadRiggedGLB, LoadedGLBAvatar } from '../game3d/loadRiggedAvatar';
 import { buildNigerianWorld, WorldController, WorldHotspot } from '../game3d/buildWorld';
@@ -153,34 +154,9 @@ export const World3DView: React.FC<World3DViewProps> = ({
     return () => clearTimeout(t);
   }, []);
 
-  // Simultaneous Live Real-Life Nigeria Event Engine (Runs continuously regardless of where you are!)
+  // Simultaneous Live Real-Life Nigeria Event Engine — Adapts authentically to YOUR chosen Nigerian Zone/State!
   useEffect(() => {
-    const liveEvents = [
-      {
-        msg: '🚨 POLICE CHECKPOINT ACTIVE ON EAST ROAD: Officers flagging down Danfos & Okadas ("Papers or settle!")',
-        effect: 'alert' as const,
-      },
-      {
-        msg: '⚡ NEPA JUST TOOK LIGHT ACROSS THE STREET! Generators roaring on everywhere!',
-        effect: 'nepa-off' as const,
-      },
-      {
-        msg: '⛽ FUEL SCARCITY SURGE: Queues stretching at the Filling Station — black market ₦1,400/L!',
-        effect: 'info' as const,
-      },
-      {
-        msg: '💡 UP NEPA!! Streetlights and shops power back on across the avenue!',
-        effect: 'nepa-on' as const,
-      },
-      {
-        msg: '📢 PROPAGANDA VAN CRUISING PAST: "Everything is fine! Vote continuity & ignore the noise!"',
-        effect: 'info' as const,
-      },
-      {
-        msg: '🗣️ AGBERO JUNCTION TAX: Area boys shouting "Owo mi da?! Pay your bus & Okada ticket!"',
-        effect: 'alert' as const,
-      },
-    ];
+    const liveEvents = REGIONAL_LIVE_EVENTS[zone] ?? REGIONAL_LIVE_EVENTS.sw;
     let idx = 0;
     const interval = setInterval(() => {
       if (modalOpenRef.current) return;
@@ -207,7 +183,7 @@ export const World3DView: React.FC<World3DViewProps> = ({
       setTimeout(() => setToast(null), 4400);
     }, 17000);
     return () => clearInterval(interval);
-  }, []);
+  }, [zone]);
 
   // Open encounter with E or Space key on desktop
   useEffect(() => {
