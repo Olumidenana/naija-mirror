@@ -236,15 +236,15 @@ export const NigeriaMapOverlay: React.FC<NigeriaMapOverlayProps> = ({
         )}
       </div>
 
-      {/* LIVE SATELLITE IMAGERY VIEW (Esri World Imagery) OR NIGERIA 36-STATE OVERVIEW */}
+      {/* LIVE LABELED SATELLITE VIEW OR REAL 36-STATE MAP OF NIGERIA */}
       {mapMode === 'satellite' ? (
         <div className="max-w-xl w-full mx-auto flex-1 my-3 relative rounded-[30px] bg-black border-2 border-[#FACC15]/45 overflow-hidden shadow-2xl min-h-[300px]">
-          {/* 3x3 Live Satellite Tile Grid centered on your exact Nigerian coordinates! */}
+          {/* Base Layer: 3x3 Live Esri Satellite Imagery */}
           <div className="absolute inset-0 grid grid-cols-3 grid-rows-3">
             {[-1, 0, 1].map((dy) =>
               [-1, 0, 1].map((dx) => (
                 <img
-                  key={`${dx}_${dy}`}
+                  key={`sat_${dx}_${dy}`}
                   src={`https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/16/${satTile.y + dy}/${satTile.x + dx}`}
                   alt="Satellite tile"
                   className="w-full h-full object-cover"
@@ -252,75 +252,101 @@ export const NigeriaMapOverlay: React.FC<NigeriaMapOverlayProps> = ({
               ))
             )}
           </div>
-          {/* Live Player Location Marker */}
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center pointer-events-none">
-            <span className="px-2.5 py-0.5 rounded-full bg-black/85 border border-[#FACC15] font-mono-hud text-[10px] font-extrabold text-[#FACC15] mb-1">
-              📍 {activeCoords.label}
+          {/* Overlay Layer: Live Real Street, Landmark & Neighborhood Name Tags! */}
+          <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 pointer-events-none">
+            {[-1, 0, 1].map((dy) =>
+              [-1, 0, 1].map((dx) => (
+                <img
+                  key={`lbl_${dx}_${dy}`}
+                  src={`https://a.basemaps.cartocdn.com/rastertiles/voyager_only_labels/16/${satTile.x + dx}/${satTile.y + dy}.png`}
+                  alt=""
+                  className="w-full h-full object-cover drop-shadow-[0_1px_2px_rgba(0,0,0,0.95)]"
+                />
+              ))
+            )}
+          </div>
+
+          {/* Live Player "YOU ARE HERE" Pin */}
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 flex flex-col items-center pointer-events-none z-20">
+            <span className="px-2.5 py-0.5 rounded-full bg-black/90 border border-[#FACC15] font-mono-hud text-[10px] font-extrabold text-[#FACC15] mb-1 shadow-lg whitespace-nowrap">
+              📍 YOU ARE HERE • {activeCoords.label}
             </span>
             <span className="w-5 h-5 rounded-full bg-emerald-400 border-2 border-white shadow-[0_0_20px_#10B981] animate-pulse" />
           </div>
-          <span className="absolute bottom-2 right-3 px-2 py-0.5 rounded bg-black/75 font-mono-hud text-[8.5px] text-zinc-300">
-            🛰️ Real Satellite View • Esri World Imagery
+
+          {/* Destination Mission Guide Tag */}
+          <div className="absolute top-2.5 left-3 right-3 flex justify-between items-center pointer-events-none z-20">
+            <span className="px-2.5 py-1 rounded-full bg-black/80 border border-emerald-400/40 font-mono-hud text-[9px] font-bold text-emerald-300">
+              🎯 Follow the Gold GPS Line on the 3D Street to your next Mission
+            </span>
+          </div>
+
+          <span className="absolute bottom-2 right-3 px-2 py-0.5 rounded bg-black/80 font-mono-hud text-[8.5px] text-zinc-300 z-20">
+            🛰️ Labeled Satellite • Esri + OSM Streets
           </span>
         </div>
       ) : (
-        <div className="max-w-xl w-full mx-auto flex-1 my-3 relative rounded-[30px] bg-gradient-to-br from-[#0F281E] via-[#0B1C16] to-[#07110D] border-2 border-emerald-400/35 overflow-hidden shadow-2xl min-h-[300px]">
-        {/* Stylized Nigeria Silhouette + Niger-Benue River Y-Confluence */}
-        <svg
-          viewBox="0 0 100 100"
-          className="absolute inset-0 w-full h-full opacity-35 pointer-events-none"
-          preserveAspectRatio="none"
-        >
-          <path
-            d="M14,22 Q35,8 65,12 Q88,16 90,34 Q82,58 70,76 Q52,92 34,88 Q14,80 12,56 Z"
-            fill="#10B981"
-          />
-          {/* River Niger & Benue */}
-          <path d="M16,38 Q42,48 48,54 L46,88" stroke="#38BDF8" strokeWidth="1.6" fill="none" />
-          <path d="M84,42 Q64,48 48,54" stroke="#38BDF8" strokeWidth="1.6" fill="none" />
-        </svg>
+        <div className="max-w-xl w-full mx-auto flex-1 my-3 relative rounded-[30px] bg-[#0B1C16] border-2 border-emerald-400/40 overflow-hidden shadow-2xl min-h-[300px]">
+          {/* REAL MAP OF NIGERIA (3x3 Zoom-6 CartoDB Voyager Tiles centered on Nigeria 9.08°N, 8.67°E!) */}
+          {(() => {
+            const ngCenter = latLngToTile(9.08, 8.67, 6);
+            return (
+              <div className="absolute inset-0 grid grid-cols-3 grid-rows-3 opacity-90">
+                {[-1, 0, 1].map((dy) =>
+                  [-1, 0, 1].map((dx) => (
+                    <img
+                      key={`ng_${dx}_${dy}`}
+                      src={`https://a.basemaps.cartocdn.com/rastertiles/voyager/${6}/${ngCenter.x + dx}/${ngCenter.y + dy}.png`}
+                      alt="Real Map of Nigeria"
+                      className="w-full h-full object-cover"
+                    />
+                  ))
+                )}
+              </div>
+            );
+          })()}
 
-        {/* Interactive Pulsing City Pins */}
-        {CITY_PINS.map((pin) => {
-          const active = pin.zone === currentZone;
-          return (
-            <button
-              key={pin.zone}
-              type="button"
-              onClick={() => {
-                sound.playMessage();
-                onSelectZone(pin.zone, ZONE_REAL_COORDS[pin.zone]);
-              }}
-              style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
-              className="absolute -translate-x-1/2 -translate-y-1/2 group flex flex-col items-center cursor-pointer z-20"
-            >
-              <span
-                className={`px-2 py-0.5 rounded-full font-mono-hud text-[8.5px] font-extrabold mb-1 border whitespace-nowrap transition ${
-                  active
-                    ? 'bg-[#FACC15] text-zinc-950 border-white scale-105'
-                    : 'bg-black/80 text-white border-white/20 group-hover:border-[#FACC15]'
-                }`}
+          {/* Interactive Pulsing Nigerian City Pins over the Real Nigeria Map */}
+          {CITY_PINS.map((pin) => {
+            const active = pin.zone === currentZone;
+            return (
+              <button
+                key={pin.zone}
+                type="button"
+                onClick={() => {
+                  sound.playMessage();
+                  onSelectZone(pin.zone, ZONE_REAL_COORDS[pin.zone]);
+                }}
+                style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
+                className="absolute -translate-x-1/2 -translate-y-1/2 group flex flex-col items-center cursor-pointer z-20"
               >
-                {pin.city}
-              </span>
-              <span className="relative flex h-4 w-4">
                 <span
-                  className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
-                    active ? 'bg-[#FACC15]' : 'bg-emerald-400'
+                  className={`px-2 py-0.5 rounded-full font-mono-hud text-[8.5px] font-extrabold mb-1 border whitespace-nowrap shadow-lg transition ${
+                    active
+                      ? 'bg-[#FACC15] text-zinc-950 border-black scale-105'
+                      : 'bg-black/85 text-white border-white/25 group-hover:border-[#FACC15]'
                   }`}
-                />
-                <span
-                  className={`relative inline-flex rounded-full h-4 w-4 border-2 border-black ${
-                    active ? 'bg-[#FACC15]' : 'bg-emerald-400'
-                  }`}
-                />
-              </span>
-              <span className="font-mono-hud text-[8px] text-emerald-200/85 bg-black/65 px-1.5 py-0.5 rounded mt-0.5 whitespace-nowrap">
-                {pin.players} active
-              </span>
-            </button>
-          );
-        })}
+                >
+                  {pin.city}
+                </span>
+                <span className="relative flex h-4 w-4">
+                  <span
+                    className={`animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 ${
+                      active ? 'bg-[#FACC15]' : 'bg-emerald-500'
+                    }`}
+                  />
+                  <span
+                    className={`relative inline-flex rounded-full h-4 w-4 border-2 border-black ${
+                      active ? 'bg-[#FACC15]' : 'bg-emerald-400'
+                    }`}
+                  />
+                </span>
+              </button>
+            );
+          })}
+          <span className="absolute bottom-2 right-3 px-2 py-0.5 rounded bg-black/80 font-mono-hud text-[8.5px] text-zinc-200 z-20">
+            🗺️ Real Nigeria Map • © OpenStreetMap / CARTO
+          </span>
         </div>
       )}
 

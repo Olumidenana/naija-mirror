@@ -607,15 +607,31 @@ export const World3DView: React.FC<World3DViewProps> = ({
         streamChunkAt(player.root.position.x, player.root.position.z);
       }
 
-      // Point 3D Golden Guide Arrow toward the nearest UNVISITED landmark!
+      // GTA Story Mission Order (Morning Commute -> Police Checkpoint -> Plaza Hustle -> Gist -> Palliative -> Polling Unit!)
+      const missionOrder: WorldHotspot['id'][] = [
+        'bus-park',
+        'police-checkpoint',
+        'plaza-tower',
+        'gist-square',
+        'palliative',
+        'polling-unit',
+      ];
+      const nextMissionId =
+        missionOrder.find((id) => !completedIdsRef.current.includes(id)) ?? 'polling-unit';
       const nextTarget =
-        world.hotspots.find((h) => !completedIdsRef.current.includes(h.id)) ??
+        world.hotspots.find((h) => h.id === nextMissionId) ??
         world.hotspots[world.hotspots.length - 1];
+
+      // Point 3D Golden Guide Arrow + Update Glowing GTA 3D GPS Route Line on the Street!
       world.guideArrow.position.set(player.root.position.x, 0.15, player.root.position.z);
       world.guideArrow.rotation.y = Math.atan2(
         nextTarget.x - player.root.position.x,
         nextTarget.z - player.root.position.z
       );
+      const gpsAttr = world.gpsRouteLine.geometry.attributes.position as THREE.BufferAttribute;
+      gpsAttr.setXYZ(0, player.root.position.x, 0.16, player.root.position.z);
+      gpsAttr.setXYZ(1, nextTarget.x, 0.16, nextTarget.z);
+      gpsAttr.needsUpdate = true;
 
       // Throttle minimap state update slightly
       if (Math.floor(elapsed * 12) !== Math.floor((elapsed - dt) * 12)) {
@@ -930,16 +946,39 @@ export const World3DView: React.FC<World3DViewProps> = ({
         </div>
       </header>
 
-      {/* Clear Live Election & Mindset Mission Objective Pill (Zero Overlap on Mobile!) */}
-      <div className="absolute top-[118px] left-3 right-32 z-20 pointer-events-none hidden sm:block">
-        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-black/75 backdrop-blur-md border border-[#FACC15]/40">
-          <span className="font-mono-hud text-[9.5px] font-extrabold text-[#FACC15]">
-            {completedIds.length < 4
-              ? `🎯 FOLLOW GOLD ARROW (${completedIds.length}/4 SPOTS) → THEN 🗳️ POLLING UNIT`
-              : '🗳️ WALK TO POLLING UNIT 014 TO UNLOCK YOUR MIRROR!'}
-          </span>
-        </div>
-      </div>
+      {/* GTA-Style Live Story Mission & Distance GPS Banner */}
+      {(() => {
+        const missions = [
+          { id: 'bus-park', time: '8:15 AM', title: 'Morning Commute → Bus Park', x: -12, z: 10.6 },
+          { id: 'police-checkpoint', time: '9:45 AM', title: 'Clear Police Checkpoint', x: 24, z: 0 },
+          { id: 'plaza-tower', time: '12:30 PM', title: 'Hustle at Naija Plaza Elevator', x: 24, z: -10.4 },
+          { id: 'gist-square', time: '2:30 PM', title: 'Check Gist Square Billboard', x: 0, z: -8.6 },
+          { id: 'palliative', time: '4:00 PM', title: 'Face Palliative Rice Canopy', x: 13, z: -10.8 },
+          { id: 'polling-unit', time: '5:30 PM', title: 'Vote or Walk Out → Polling Unit 014', x: 13, z: 10.8 },
+        ];
+        const idx = missions.findIndex((m) => !completedIds.includes(m.id));
+        const activeM = idx >= 0 ? missions[idx] : missions[missions.length - 1];
+        const stepNum = idx >= 0 ? idx + 1 : missions.length;
+        const distM = Math.max(
+          1,
+          Math.round(Math.hypot(activeM.x - playerMapPos.x, activeM.z - playerMapPos.z))
+        );
+        return (
+          <div className="absolute top-[74px] sm:top-[116px] left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-[92vw]">
+            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-black/80 backdrop-blur-md border border-[#FACC15]/55 shadow-lg">
+              <span className="font-mono-hud text-[9px] font-extrabold text-[#FACC15] uppercase whitespace-nowrap">
+                🎯 M{stepNum}/6 • {activeM.time}
+              </span>
+              <span className="text-[10.5px] font-bold text-white truncate max-w-[180px] sm:max-w-none">
+                {activeM.title}
+              </span>
+              <span className="font-mono-hud text-[9.5px] font-extrabold text-emerald-300 whitespace-nowrap">
+                ({distM}m)
+              </span>
+            </div>
+          </div>
+        );
+      })()}
 
       {/* Live Behavioral Analysis Sidebar (Silently Tracking Choices & Movement!) */}
       <aside className="absolute left-3 top-[74px] sm:top-[158px] z-20 w-44 sm:w-52 rounded-2xl bg-black/70 backdrop-blur-md border border-emerald-400/30 p-2.5 space-y-1.5 pointer-events-none">

@@ -66,6 +66,7 @@ export interface WorldController {
   pedestrians: WalkingPedestrian[];
   colliders: SolidCollider[];
   guideArrow: THREE.Group;
+  gpsRouteLine: THREE.Line;
   setNepaMode: (isBlackout: boolean) => void;
   setNightMode: (isNight: boolean) => void;
   update: (dt: number, elapsed: number, playerX?: number, playerZ?: number) => void;
@@ -1409,6 +1410,17 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
   guideArrow.add(arrowCone);
   scene.add(guideArrow);
 
+  // GTA-Style Glowing Yellow 3D GPS Route Line drawn right on the Nigerian street to your current Mission!
+  const gpsGeo = new THREE.BufferGeometry().setFromPoints([
+    new THREE.Vector3(0, 0.14, 0),
+    new THREE.Vector3(0, 0.14, 1),
+  ]);
+  const gpsRouteLine = new THREE.Line(
+    gpsGeo,
+    new THREE.LineBasicMaterial({ color: '#FACC15', linewidth: 3 })
+  );
+  scene.add(gpsRouteLine);
+
   let currentIsNight = false;
   let currentIsNepaOff = false;
 
@@ -1647,6 +1659,7 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     pedestrians,
     colliders,
     guideArrow,
+    gpsRouteLine,
     setNepaMode,
     setNightMode,
     update,
