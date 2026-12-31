@@ -390,35 +390,8 @@ export function createAvatarMesh(config: AvatarConfig): AnimatedAvatar {
     head.add(crown, brim);
   }
 
-  // Apply crisp 3-band Afro-Comic cel-shading + bold Spider-Verse Inverted-Hull Black Ink Outlines!
+  // Clean sunlit Lagos Life stylized shading (no heavy black outline clutter!)
   applyAfroComicStyle(root, { addInkEdges: false });
-
-  const outlineMat = new THREE.MeshBasicMaterial({
-    color: '#0D0908',
-    side: THREE.BackSide,
-  });
-  const outlineTargets: THREE.Mesh[] = [];
-  root.traverse((obj) => {
-    if ((obj as THREE.Mesh).isMesh) {
-      const m = obj as THREE.Mesh;
-      // Outline major body parts, head, Afro, limbs & outfit (skip tiny eye/brow/mouth details)
-      const g = m.geometry;
-      if (
-        g.type === 'SphereGeometry' ||
-        g.type === 'CylinderGeometry' ||
-        g.type === 'CapsuleGeometry'
-      ) {
-        outlineTargets.push(m);
-      }
-    }
-  });
-  for (const m of outlineTargets) {
-    const hull = new THREE.Mesh(m.geometry, outlineMat);
-    hull.scale.setScalar(1.065);
-    hull.userData.isInkLine = true;
-    hull.raycast = () => {};
-    m.add(hull);
-  }
 
   return { root, bodyGroup, leftArm, rightArm, leftLeg, rightLeg, head };
 }

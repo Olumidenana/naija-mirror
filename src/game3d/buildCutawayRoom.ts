@@ -444,8 +444,8 @@ export function buildCutawayApartment(scene: THREE.Scene): CutawayRoomController
     eastWall.visible = camX < 0.15;
   };
 
-  // Apply warm Afro-Comic Cel-Shading & subtle ink lines to your Cutaway Apartment!
-  applyAfroComicStyle(diorama, { addInkEdges: true, inkColor: 0x241914, edgeThreshold: 32 });
+  // Clean bright Lagos Life shading on your Cutaway Apartment (zero harsh black lines!)
+  applyAfroComicStyle(diorama, { addInkEdges: false });
 
   return { items, floorMesh, moveMarker, setNepaMode, update };
 }

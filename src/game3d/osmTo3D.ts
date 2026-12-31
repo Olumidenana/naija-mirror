@@ -429,54 +429,8 @@ export async function buildOsmNeighborhood3D(
     let fuelCount = 0;
     let marketCount = 0;
 
-    // 0. REAL 3D SATELLITE IMAGERY GROUND (3x3 Esri World Imagery tiles aligned 1-to-1 with OSM buildings!)
-    const satZoom = 17;
-    const nTiles = Math.pow(2, satZoom);
-    const latRad = (lat * Math.PI) / 180;
-    const centerTx = Math.floor(((lng + 180) / 360) * nTiles);
-    const centerTy = Math.floor(
-      ((1 - Math.log(Math.tan(latRad) + 1 / Math.cos(latRad)) / Math.PI) / 2) * nTiles
-    );
-
-    const tileToLon = (tx: number) => (tx / nTiles) * 360 - 180;
-    const tileToLat = (ty: number) => {
-      const n = Math.PI - (2 * Math.PI * ty) / nTiles;
-      return (180 / Math.PI) * Math.atan(0.5 * (Math.exp(n) - Math.exp(-n)));
-    };
-
-    const texLoader = new THREE.TextureLoader();
-    texLoader.setCrossOrigin('anonymous');
-
-    for (let dy = -1; dy <= 1; dy++) {
-      for (let dx = -1; dx <= 1; dx++) {
-        const tx = centerTx + dx;
-        const ty = centerTy + dy;
-        const nw = toLocal(tileToLat(ty), tileToLon(tx));
-        const se = toLocal(tileToLat(ty + 1), tileToLon(tx + 1));
-        const tileW = Math.abs(se.x - nw.x);
-        const tileH = Math.abs(se.z - nw.z);
-        const tileCx = (nw.x + se.x) / 2;
-        const tileCz = (nw.z + se.z) / 2;
-
-        const tileUrl = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${satZoom}/${ty}/${tx}`;
-        const satTex = texLoader.load(tileUrl);
-        satTex.colorSpace = THREE.SRGBColorSpace;
-        satTex.anisotropy = 4;
-
-        const tileMesh = new THREE.Mesh(
-          new THREE.PlaneGeometry(tileW, tileH),
-          new THREE.MeshStandardMaterial({
-            map: satTex,
-            roughness: 0.92,
-            metalness: 0.02,
-          })
-        );
-        tileMesh.rotation.x = -Math.PI / 2;
-        tileMesh.position.set(tileCx, 0.012, tileCz);
-        tileMesh.receiveShadow = true;
-        group.add(tileMesh);
-      }
-    }
+    // (Blurry low-res ground satellite tiles removed from 3D floor for crisp Lagos Life daylight clarity;
+    //  sharp labeled Satellite View remains live inside the Map overlay!)
 
     const wallPalette = ['#E5D3B3', '#D4B996', '#C8A986', '#DDD0B8', '#BFA58A'];
     const roofPalette = ['#8C4A32', '#64748B', '#7C3A21', '#475569'];
@@ -654,8 +608,8 @@ export async function buildOsmNeighborhood3D(
       }
     }
 
-    // Apply Afro-Comic Cel-Shading & crisp ink outlines to all streamed real Nigerian OSM buildings, bridges & stalls!
-    applyAfroComicStyle(group, { addInkEdges: true, inkColor: 0x1a1410, edgeThreshold: 32 });
+    // Clean sunlit Lagos Life material palette on streamed real Nigerian OSM buildings (no harsh black ink clutter!)
+    applyAfroComicStyle(group, { addInkEdges: false });
 
     return {
       group,

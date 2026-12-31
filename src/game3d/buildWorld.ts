@@ -760,22 +760,19 @@ function makeSkyDomeTexture(isNight: boolean): THREE.CanvasTexture {
       ctx.fillRect((i * 83) % 512, (i * 41) % 135, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1);
     }
   } else {
-    // Rich Afro-Comic / Spider-Verse Golden-Hour Sunset Sky matching our front-page hero-nigeria.jpg!
-    grad.addColorStop(0.0, '#1E1B4B');
-    grad.addColorStop(0.28, '#4338CA');
-    grad.addColorStop(0.54, '#C026D3');
-    grad.addColorStop(0.74, '#F97316');
-    grad.addColorStop(0.9, '#FACC15');
-    grad.addColorStop(1.0, '#FDE68A');
+    // Clean, bright Lagos Life daylight sky gradient (soft azure -> warm cream horizon!)
+    grad.addColorStop(0.0, '#7DD3FC');
+    grad.addColorStop(0.45, '#BAE6FD');
+    grad.addColorStop(0.82, '#E0F2FE');
+    grad.addColorStop(1.0, '#FEF3C7');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 256);
-    // Bold comic golden sun disc + glow
-    const sunG = ctx.createRadialGradient(360, 152, 8, 360, 152, 68);
-    sunG.addColorStop(0, 'rgba(255,254,230,1)');
-    sunG.addColorStop(0.32, 'rgba(250,204,21,0.85)');
-    sunG.addColorStop(1, 'rgba(249,115,22,0)');
+    const sunG = ctx.createRadialGradient(360, 145, 8, 360, 145, 58);
+    sunG.addColorStop(0, 'rgba(255,255,240,1)');
+    sunG.addColorStop(0.4, 'rgba(254,240,138,0.6)');
+    sunG.addColorStop(1, 'rgba(254,240,138,0)');
     ctx.fillStyle = sunG;
-    ctx.fillRect(290, 84, 140, 140);
+    ctx.fillRect(298, 84, 124, 124);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -783,11 +780,11 @@ function makeSkyDomeTexture(isNight: boolean): THREE.CanvasTexture {
 }
 
 export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw'): WorldController {
-  // WARM SUN-DRENCHED GTA / ANIME-LAGOS GOLDEN AFTERNOON SKY DOME & ATMOSPHERE!
-  const dayBg = new THREE.Color('#E8C99B');
+  // BRIGHT, CLEAN LAGOS LIFE DAYLIGHT ATMOSPHERE!
+  const dayBg = new THREE.Color('#CBE8FF');
   const nepaBg = new THREE.Color('#090C12');
   scene.background = dayBg;
-  scene.fog = new THREE.Fog(dayBg, 46, 155);
+  scene.fog = new THREE.Fog(dayBg, 58, 175);
 
   const daySkyTex = makeSkyDomeTexture(false);
   const nightSkyTex = makeSkyDomeTexture(true);
@@ -829,10 +826,10 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     warmLights.push(p);
   });
 
-  // Ground Plane (Sun-Baked Dusty Earth / Concrete Courtyard — Huge GTA-style open city!)
+  // Ground Plane (Clean Sunlit Lagos Life Soft Meadow Green Diorama — crisp & zero blurry noise!)
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(340, 340),
-    new THREE.MeshStandardMaterial({ color: '#A38B6D', roughness: 0.96 })
+    new THREE.MeshStandardMaterial({ color: '#A3C98D', roughness: 0.94 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -1907,28 +1904,8 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     { minX: -26.2, maxX: -23.8, minZ: 5.3, maxZ: 6.3 },
   ];
 
-  // Transform the entire 3D Nigerian world into Afro-Comic Cel-Shaded 3D with bold black comic ink outlines!
-  applyAfroComicStyle(scene, { addInkEdges: true, inkColor: 0x0d0908, edgeThreshold: 24 });
-
-  // Also add bold Spider-Verse Inverted-Hull Black Outlines to every moving Danfo, Keke, Okada, Sedan & Van!
-  const vOutlineMat = new THREE.MeshBasicMaterial({ color: '#0D0908', side: THREE.BackSide });
-  vehicles.forEach((v) => {
-    const parts: THREE.Mesh[] = [];
-    v.mesh.traverse((o) => {
-      if ((o as THREE.Mesh).isMesh && !o.userData?.isInkLine && !o.userData?.skipToon) {
-        const mat = (o as THREE.Mesh).material;
-        const isTransparent = !Array.isArray(mat) && Boolean((mat as THREE.Material)?.transparent);
-        if (!isTransparent) parts.push(o as THREE.Mesh);
-      }
-    });
-    for (const m of parts) {
-      const hull = new THREE.Mesh(m.geometry, vOutlineMat);
-      hull.scale.setScalar(1.035);
-      hull.userData.isInkLine = true;
-      hull.raycast = () => {};
-      m.add(hull);
-    }
-  });
+  // Clean, bright Lagos Life stylized shading without harsh black outline clutter!
+  applyAfroComicStyle(scene, { addInkEdges: false });
 
   return {
     hotspots,
