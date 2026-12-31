@@ -271,6 +271,8 @@ export const World3DView: React.FC<World3DViewProps> = ({
         if (osm) {
           scene.add(osm.group);
           world.colliders.push(...osm.colliders);
+          // Make REAL streamed OpenStreetMap fuel stations & markets interactive in your city!
+          world.hotspots.push(...osm.hotspots);
           streamedChunks.push({ cx, cz, group: osm.group });
           // Keep up to 3 active chunks (~2.5km corridor) for smooth 60 FPS on phones!
           if (streamedChunks.length > 3) {

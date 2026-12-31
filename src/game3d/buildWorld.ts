@@ -13,7 +13,9 @@ export interface WorldHotspot {
     | 'polling-unit'
     | 'police-checkpoint'
     | 'plaza-tower'
-    | 'airport-terminal';
+    | 'airport-terminal'
+    | 'osm-fuel'
+    | 'osm-market';
   label: string;
   emoji: string;
   subtitle: string;
@@ -781,8 +783,18 @@ function makeSkyDomeTexture(isNight: boolean): THREE.CanvasTexture {
 }
 
 export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw'): WorldController {
-  // BRIGHT, CLEAN LAGOS LIFE DAYLIGHT ATMOSPHERE!
-  const dayBg = new THREE.Color('#CBE8FF');
+  // LOCATION-ADAPTIVE NIGERIAN ENVIRONMENT PALETTE (Every region looks & feels distinct!)
+  const zonePalette: Record<NigeriaZone, { ground: string; sky: string }> = {
+    sw: { ground: '#9EC58A', sky: '#CBE8FF' }, // Lagos / Ibadan lush coastal green
+    nc: { ground: '#B9AE84', sky: '#D6ECFF' }, // Abuja savanna & ochre plateau
+    nw: { ground: '#D7B98A', sky: '#FDE9C8' }, // Kano / Kaduna warm Sahel sand
+    ne: { ground: '#DFC295', sky: '#FEEBC8' }, // Maiduguri / Borno bright Sahel
+    se: { ground: '#B5896B', sky: '#D4F0E0' }, // Enugu / Anambra red-clay & emerald hills
+    ss: { ground: '#87B584', sky: '#C2E3E8' }, // Port Harcourt / Niger Delta rich green
+    diaspora: { ground: '#A3C98D', sky: '#CBE8FF' },
+  };
+  const pal = zonePalette[zone] ?? zonePalette.sw;
+  const dayBg = new THREE.Color(pal.sky);
   const nepaBg = new THREE.Color('#090C12');
   scene.background = dayBg;
   scene.fog = new THREE.Fog(dayBg, 58, 175);
@@ -827,10 +839,10 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     warmLights.push(p);
   });
 
-  // Ground Plane (Clean Sunlit Lagos Life Soft Meadow Green Diorama — crisp & zero blurry noise!)
+  // Ground Plane (Adapts authentically to your Nigerian region's soil/landscape!)
   const ground = new THREE.Mesh(
     new THREE.PlaneGeometry(340, 340),
-    new THREE.MeshStandardMaterial({ color: '#A3C98D', roughness: 0.94 })
+    new THREE.MeshStandardMaterial({ color: pal.ground, roughness: 0.94 })
   );
   ground.rotation.x = -Math.PI / 2;
   ground.receiveShadow = true;
@@ -922,61 +934,8 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     scene.add(crossWire);
   });
 
-  // DENSE SUN-DRENCHED NIGERIAN COMMERCIAL SHOPFRONTS (Corrugated Zinc/Rust Roofs, Awnings & Campaign Posters!)
-  const shopWallColors = ['#E7D5B8', '#D6B88C', '#C9A87C', '#F5E6CC', '#D4A373'];
-  const tinRoofColors = ['#8C4A32', '#64748B', '#7C3A21', '#94A3B8'];
-  const awningColors = ['#10B981', '#D97706', '#7C3AED', '#DC2626', '#0284C7'];
-  const shopCoords: [number, number, number][] = [
-    [-28, -9.8, 5.2], [-22, 9.8, 4.6], [-4.8, 12.6, 5.0], [5.8, 12.6, 5.6],
-    [22, 10.2, 5.4], [22, -10.2, 5.8], [28, -10.2, 4.8], [28, 10.2, 5.0],
-    [-28, 10.2, 5.4], [6.2, -12.8, 5.2],
-  ];
-  shopCoords.forEach(([sx, sz, sh], idx) => {
-    const shop = new THREE.Group();
-    shop.position.set(sx, 0, sz);
-
-    const body = new THREE.Mesh(
-      new THREE.BoxGeometry(5.2, sh, 4.4),
-      new THREE.MeshStandardMaterial({ color: shopWallColors[idx % shopWallColors.length], roughness: 0.85 })
-    );
-    body.position.y = sh / 2;
-    body.castShadow = true;
-    body.receiveShadow = true;
-    shop.add(body);
-
-    // Slanted Corrugated Rust/Zinc Tin Roof
-    const tinRoof = new THREE.Mesh(
-      new THREE.BoxGeometry(5.6, 0.22, 4.9),
-      new THREE.MeshStandardMaterial({ color: tinRoofColors[idx % tinRoofColors.length], roughness: 0.72, metalness: 0.25 })
-    );
-    tinRoof.position.y = sh + 0.15;
-    tinRoof.rotation.x = sz < 0 ? 0.1 : -0.1;
-    tinRoof.castShadow = true;
-    shop.add(tinRoof);
-
-    // Colorful Shop Awning facing the road
-    const awning = new THREE.Mesh(
-      new THREE.BoxGeometry(4.6, 0.16, 1.3),
-      new THREE.MeshStandardMaterial({ color: awningColors[idx % awningColors.length], roughness: 0.65 })
-    );
-    awning.position.set(0, 2.35, sz < 0 ? 2.65 : -2.65);
-    awning.rotation.x = sz < 0 ? 0.35 : -0.35;
-    awning.castShadow = true;
-    shop.add(awning);
-
-    // Vertical Nigerian Shop Signboard + Election Campaign Poster on the wall!
-    const poster = new THREE.Mesh(
-      new THREE.BoxGeometry(1.5, 1.1, 0.08),
-      new THREE.MeshStandardMaterial({
-        color: idx % 2 === 0 ? '#10B981' : '#FACC15',
-        roughness: 0.5,
-      })
-    );
-    poster.position.set(-1.1, 1.4, sz < 0 ? 2.24 : -2.24);
-    shop.add(poster);
-
-    scene.add(shop);
-  });
+  // (Hardcoded fake starter shopfronts removed so your REAL city's OpenStreetMap buildings define the street!)
+  const shopCoords: [number, number, number][] = [];
 
   // (Static parked curb cars removed — replaced below with live moving oncoming sedans & taxis streaming wherever you are!)
 
@@ -1217,30 +1176,31 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
 
   // 6. 3D NIGERIAN POLICE CHECKPOINT (East Road x=24, z=0)
   const police = makePoliceCheckpoint();
-  police.group.position.set(24, 0, 0);
+  // SPREAD OUT REAL-WORLD CITY DISTRICTS (No longer crammed 12m from your doorstep!)
+  police.group.position.set(58, 0, 0);
   scene.add(police.group);
 
-  // 7. 3D NIGERIAN PEDESTRIAN OVERPASS BRIDGE (West Avenue x=-25, z=0)
+  // 7. 3D NIGERIAN PEDESTRIAN OVERPASS BRIDGE (West Expressway x=-48, z=0)
   const bridge = makePedestrianBridge();
-  bridge.position.set(-25, 0, 0);
+  bridge.position.set(-48, 0, 0);
   scene.add(bridge);
 
-  // 8. 3D MULTI-STORY COMMERCIAL PLAZA & ELEVATOR TOWER (NE x=24, z=-15)
+  // 8. 3D MULTI-STORY COMMERCIAL PLAZA & ELEVATOR TOWER (NE District x=44, z=-34)
   const plaza = makePlazaTower();
-  plaza.position.set(24, 0, -15);
+  plaza.position.set(44, 0, -34);
   scene.add(plaza);
 
-  // 9. 3D NIGERIAN AIRPORT TERMINAL + RUNWAY + COMMERCIAL JET (SW x=-28, z=17)
+  // 9. 3D NIGERIAN AIRPORT TERMINAL + RUNWAY + COMMERCIAL JET (SW Airport Zone x=-64, z=48)
   const airport = makeAirportTerminal();
-  airport.position.set(-28, 0, 17);
+  airport.position.set(-64, 0, 48);
   scene.add(airport);
 
   const hotspots: WorldHotspot[] = [
     {
       id: 'bus-park',
-      label: 'Bus Park Debate',
+      label: 'Bus Park & Interstate',
       emoji: '🚌',
-      subtitle: 'Morning street argument over Naija’s future',
+      subtitle: 'Morning street argument & interstate buses',
       x: -12,
       z: 10.6,
       radius: 4.8,
@@ -1250,7 +1210,7 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
       id: 'apartment',
       label: 'Your Apartment',
       emoji: '🏠',
-      subtitle: 'NEPA blackout & hustle survival',
+      subtitle: 'Step inside or survive NEPA blackout',
       x: -12,
       z: -11.2,
       radius: 5.2,
@@ -1290,31 +1250,31 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
       id: 'police-checkpoint',
       label: 'Police Checkpoint',
       emoji: '🚨',
-      subtitle: '“Oga park well! Where your papers? Anything for the boys?”',
-      x: 24,
+      subtitle: '“Oga park well! Papers or anything for the boys?”',
+      x: 58,
       z: 0,
-      radius: 5.2,
-      beacon: makeBeacon('#EF4444', 24, 0),
+      radius: 5.4,
+      beacon: makeBeacon('#EF4444', 58, 0),
     },
     {
       id: 'plaza-tower',
       label: 'Naija Plaza & Elevator',
       emoji: '🏢',
       subtitle: 'Enter multi-story tower — Bank, Tech Hub & NEPA Elevator',
-      x: 24,
-      z: -10.4,
-      radius: 5.0,
-      beacon: makeBeacon('#0EA5E9', 24, -10.4),
+      x: 44,
+      z: -29.4,
+      radius: 5.2,
+      beacon: makeBeacon('#0EA5E9', 44, -29.4),
     },
     {
       id: 'airport-terminal',
       label: 'Nigerian Airport Terminal',
       emoji: '✈️',
       subtitle: 'Book domestic flights across Nigeria or face the Japa Gate',
-      x: -28,
-      z: 12.6,
-      radius: 5.6,
-      beacon: makeBeacon('#22D3EE', -28, 12.6),
+      x: -64,
+      z: 43.6,
+      radius: 5.8,
+      beacon: makeBeacon('#22D3EE', -64, 43.6),
     },
   ];
   hotspots.forEach((h) => scene.add(h.beacon));

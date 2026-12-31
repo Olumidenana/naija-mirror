@@ -341,6 +341,94 @@ export const WorldEncounterModal: React.FC<WorldEncounterModalProps> = ({
             </>
           )}
 
+          {/* REAL OPENSTREETMAP FILLING STATION ENCOUNTER */}
+          {hotspot.id === 'osm-fuel' && (
+            <div className="space-y-2.5">
+              <p className="font-display text-sm sm:text-base font-bold text-white leading-snug">
+                ⛽ {hotspot.label}: Pump attendant shakes head — “Petrol is ₦1,250/L today! Queue
+                is moving slowly, motorists are debating the economy.”
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playTap();
+                  onComplete({
+                    hotspotId: 'osm-fuel',
+                    scenarioId: 'real-osm-fuel',
+                    choiceId: 'osm-fuel-chat',
+                    choiceLabel: `Talked to motorists at ${hotspot.label}`,
+                    toast: '⛽ Real street pulse heard! Signal Clarity +8.',
+                    impact: {
+                      visible: { energy: -4, naira: -6 },
+                      mental: { signalClarity: 8, agency: 6 },
+                      civic: { policyFocus: 10 },
+                    },
+                    tag: 'signal-seeker',
+                  });
+                }}
+                className="w-full text-left p-3 rounded-2xl bg-[#15221C] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400 text-xs sm:text-sm font-bold text-white cursor-pointer"
+              >
+                🗣️ Buy fuel (-₦3,000) &amp; ask motorists what they really expect from leadership
+              </button>
+            </div>
+          )}
+
+          {/* REAL OPENSTREETMAP NEIGHBORHOOD MARKET / SHOP ENCOUNTER */}
+          {hotspot.id === 'osm-market' && (
+            <div className="space-y-2.5">
+              <p className="font-display text-sm sm:text-base font-bold text-white leading-snug">
+                🛒 {hotspot.label}: Local trader smiles — “Welcome! Foodstuffs &amp; transport went
+                up again this week. Want to buy hot food or help a neighbour?”
+              </p>
+              <div className="space-y-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.playTap();
+                    onComplete({
+                      hotspotId: 'osm-market',
+                      scenarioId: 'real-osm-market',
+                      choiceId: 'osm-market-buy',
+                      choiceLabel: `Bought fresh meal at ${hotspot.label}`,
+                      toast: '🍲 Hot local meal! Peace +12, -₦2,000.',
+                      impact: {
+                        visible: { energy: 12, naira: -4 },
+                        mental: { mentalResilience: 8 },
+                        civic: {},
+                      },
+                      tag: 'boundary-keeper',
+                    });
+                  }}
+                  className="w-full text-left p-3 rounded-2xl bg-[#15221C] hover:bg-amber-500/20 border border-white/10 hover:border-[#FACC15] text-xs sm:text-sm font-bold text-white cursor-pointer"
+                >
+                  🍲 Buy hot street meal (-₦2,000 • +12 Peace) &amp; gist with traders
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    sound.playMessage();
+                    onComplete({
+                      hotspotId: 'osm-market',
+                      scenarioId: 'real-osm-market-hustle',
+                      choiceId: 'osm-market-hustle',
+                      choiceLabel: `Helped vendor with quick delivery at ${hotspot.label}`,
+                      toast: '💰 +₦5,000 quick neighborhood hustle!',
+                      impact: {
+                        visible: { energy: -6, naira: 10 },
+                        mental: { agency: 10 },
+                        civic: { civicGrit: 6 },
+                      },
+                      tag: 'signal-seeker',
+                    });
+                  }}
+                  className="w-full text-left p-3 rounded-2xl bg-[#15221C] hover:bg-emerald-500/20 border border-white/10 hover:border-emerald-400 text-xs sm:text-sm font-bold text-white cursor-pointer"
+                >
+                  📦 Run a quick local errand for the shop (+₦5,000 • -6 Peace)
+                </button>
+              </div>
+            </div>
+          )}
+
           {/* 7. NAIJA PLAZA TOWER — INTERACTIVE MULTI-FLOOR ELEVATOR */}
           {hotspot.id === 'plaza-tower' && (
             <div className="space-y-3">

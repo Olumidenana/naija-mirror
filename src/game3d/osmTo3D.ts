@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { NigeriaZone } from '../types/game';
-import { SolidCollider } from './buildWorld';
+import { SolidCollider, WorldHotspot } from './buildWorld';
 import { applyAfroComicStyle } from './toonStyle';
 
 export interface RealLocationCoords {
@@ -160,6 +160,7 @@ export interface Osm3DResult {
   fuelCount: number;
   marketCount: number;
   colliders: SolidCollider[];
+  hotspots: WorldHotspot[];
   streetNames: string[];
 }
 
@@ -405,29 +406,30 @@ export async function buildOsmNeighborhood3D(
     });
 
     const isClearOfCoreCorridor = (cx: number, cz: number): boolean => {
-      // Only protect the initial starter landmarks when streaming around the origin chunk (0, 0)
-      if (Math.hypot(offsetX, offsetZ) > 25) return true;
-      if (Math.abs(cz) < 7.8 || Math.abs(cx) < 5.5) return false;
-      if (Math.hypot(cx - 0, cz - 6.2) < 5.5) return false;
-      if (
-        Math.hypot(cx + 12, cz - 10) < 6.5 ||
-        Math.hypot(cx + 12, cz + 11) < 6.5 ||
-        Math.hypot(cx - 13, cz - 10) < 6.5 ||
-        Math.hypot(cx - 13, cz + 10) < 6.5
-      ) {
-        return false;
-      }
+      // Only keep a small 5.5m doorstep clearing right at spawn (0, 0) so your REAL Nigerian city fills the entire world!
+      if (Math.hypot(offsetX, offsetZ) <= 10 && Math.hypot(cx, cz) < 5.5) return false;
       return true;
     };
 
     const group = new THREE.Group();
     group.position.set(offsetX, 0, offsetZ);
     const colliders: SolidCollider[] = [];
+    const hotspots: WorldHotspot[] = [];
     const streetNamesSet = new Set<string>();
     let buildingCount = 0;
     let roadCount = 0;
     let fuelCount = 0;
     let marketCount = 0;
+
+    const makePoiBeacon = (color: string, bx: number, bz: number) => {
+      const ring = new THREE.Mesh(
+        new THREE.RingGeometry(1.1, 1.55, 24),
+        new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.85 })
+      );
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.set(bx, 0.06, bz);
+      return ring;
+    };
 
     // (Blurry low-res ground satellite tiles removed from 3D floor for crisp Lagos Life daylight clarity;
     //  sharp labeled Satellite View remains live inside the Map overlay!)
@@ -472,8 +474,11 @@ export async function buildOsmNeighborhood3D(
         const bW = bMaxX - bMinX;
         const bD = bMaxZ - bMinZ;
         const overlapsMainRoad =
-          Math.hypot(offsetX, offsetZ) <= 25 &&
-          ((bMinZ < 10.5 && bMaxZ > -10.5) || (bMinX < 6.5 && bMaxX > -6.5));
+          Math.hypot(offsetX, offsetZ) <= 10 &&
+          bMinX < 4.5 &&
+          bMaxX > -4.5 &&
+          bMinZ < 4.5 &&
+          bMaxZ > -4.5;
         if (overlapsMainRoad) continue;
 
         const shape = new THREE.Shape();
@@ -581,7 +586,20 @@ export async function buildOsmNeighborhood3D(
       if (!isClearOfCoreCorridor(x, z)) continue;
 
       if (poi.tags?.amenity === 'fuel' && fuelCount < 6) {
-        group.add(makeOsmFuelProp(x, z, poi.tags.name || poi.tags.brand));
+        const fuelName = poi.tags.name || poi.tags.brand || 'Filling Station';
+        group.add(makeOsmFuelProp(x, z, fuelName));
+        const beacon = makePoiBeacon('#EF4444', x, z + 2.6);
+        group.add(beacon);
+        hotspots.push({
+          id: 'osm-fuel',
+          label: `⛽ ${fuelName}`,
+          emoji: '⛽',
+          subtitle: 'Real neighborhood filling station — check fuel price & street mood',
+          x: offsetX + x,
+          z: offsetZ + z + 2.6,
+          radius: 4.5,
+          beacon,
+        });
         colliders.push({
           minX: offsetX + x - 2.1,
           maxX: offsetX + x + 2.1,
@@ -590,14 +608,29 @@ export async function buildOsmNeighborhood3D(
         });
         fuelCount++;
       } else if ((poi.tags?.amenity === 'marketplace' || poi.tags?.shop) && marketCount < 14) {
+        const shopName = poi.tags?.name || (poi.tags?.amenity === 'marketplace' ? 'Local Market' : 'Neighborhood Shop');
         group.add(
           makeOsmMarketProp(
             x,
             z,
             stallColors[marketCount % stallColors.length],
-            marketCount < 6 ? poi.tags?.name : undefined
+            marketCount < 8 ? shopName : undefined
           )
         );
+        if (marketCount < 8) {
+          const beacon = makePoiBeacon('#10B981', x, z + 1.9);
+          group.add(beacon);
+          hotspots.push({
+            id: 'osm-market',
+            label: `🛒 ${shopName}`,
+            emoji: '🛒',
+            subtitle: 'Real local shop/market — buy food, hustle, or hear street gist',
+            x: offsetX + x,
+            z: offsetZ + z + 1.9,
+            radius: 3.8,
+            beacon,
+          });
+        }
         colliders.push({
           minX: offsetX + x - 0.85,
           maxX: offsetX + x + 0.85,
@@ -618,6 +651,7 @@ export async function buildOsmNeighborhood3D(
       fuelCount,
       marketCount,
       colliders,
+      hotspots,
       streetNames: Array.from(streetNamesSet).slice(0, 4),
     };
   } catch {
