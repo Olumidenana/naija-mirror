@@ -79,8 +79,9 @@ export const WorldEncounterModal: React.FC<WorldEncounterModalProps> = ({
   }, [holding, selectedBallot, onComplete]);
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4 animate-fade-up">
-      <div className="w-full max-w-[430px] rounded-[28px] bg-[#0D1511] border-2 border-emerald-400/40 shadow-[0_24px_80px_rgba(0,0,0,0.9)] overflow-hidden flex flex-col max-h-[88dvh]">
+    <div className="fixed inset-x-0 bottom-0 z-50 pointer-events-none flex justify-center p-2.5 sm:p-4 animate-fade-up">
+      {/* Sleek GTA / Lagos-Life Bottom Dialogue Dock — Top 65% of the live 3D Nigerian world stays 100% VISIBLE! */}
+      <div className="pointer-events-auto w-full max-w-[520px] rounded-[24px] bg-[#0D1511]/92 backdrop-blur-md border-2 border-[#FACC15]/55 shadow-[0_-12px_50px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col max-h-[46dvh]">
         {/* Header */}
         <div className="px-4 py-3 bg-[#121F19] border-b border-white/10 flex items-center justify-between">
           <div className="flex items-center gap-2">

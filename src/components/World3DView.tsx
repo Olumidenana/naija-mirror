@@ -381,9 +381,9 @@ export const World3DView: React.FC<World3DViewProps> = ({
       if (ridingBusRef.current !== null && world.vehicles[ridingBusRef.current]) {
         const bus = world.vehicles[ridingBusRef.current];
         if (bus.kind === 'okada' || bus.kind === 'car') {
-          // GTA-STYLE FREE-STEERING OKADA MOTORBIKE OR RENTAL SEDAN!
+          // GTA-STYLE FREE-STEERING OKADA MOTORBIKE OR RENTAL SEDAN — WITH YOUR AVATAR VISIBLY SEATED INSIDE!
           bus.isPlayerControlled = true;
-          activeRoot.visible = false;
+          activeRoot.visible = true;
           if (len > 0.05) {
             const nx = moveX / Math.max(1, len);
             const nz = moveZ / Math.max(1, len);
@@ -398,7 +398,7 @@ export const World3DView: React.FC<World3DViewProps> = ({
               world.worldBounds.minZ,
               world.worldBounds.maxZ
             );
-            // Okada local forward is +X, so atan2(-nz, nx) aligns nose to travel direction
+            // Vehicle local forward is +X, so atan2(-nz, nx) aligns nose to travel direction
             const targetAngle = Math.atan2(-nz, nx);
             let diff = targetAngle - bus.mesh.rotation.y;
             while (diff > Math.PI) diff -= Math.PI * 2;
@@ -406,8 +406,8 @@ export const World3DView: React.FC<World3DViewProps> = ({
             bus.mesh.rotation.y += diff * Math.min(1, dt * 11);
           }
 
-          // Keep Okada outside solid building colliders
-          const bikeRad = 0.65;
+          // Keep vehicle outside solid building colliders
+          const bikeRad = bus.kind === 'car' ? 1.1 : 0.65;
           for (const box of world.colliders) {
             const minX = box.minX - bikeRad;
             const maxX = box.maxX + bikeRad;
@@ -427,7 +427,7 @@ export const World3DView: React.FC<World3DViewProps> = ({
               else bus.mesh.position.z = maxZ;
             }
           }
-          // Prevent player-steered Okada from clipping into Danfos, Kekes, or Propaganda Van!
+          // Prevent player-steered vehicle from clipping into Danfos, Kekes, or Propaganda Van!
           for (let j = 0; j < world.vehicles.length; j++) {
             if (j === ridingBusRef.current) continue;
             const other = world.vehicles[j];
@@ -445,10 +445,24 @@ export const World3DView: React.FC<World3DViewProps> = ({
               }
             }
           }
-          activeRoot.position.set(bus.mesh.position.x, 0, bus.mesh.position.z);
+
+          // Seat your 3D Avatar VISIBLY inside the Rental Car driver seat OR on the Okada seat!
+          const headingY = bus.mesh.rotation.y;
+          const backOffset = bus.kind === 'okada' ? -0.42 : -0.1;
+          const seatY = bus.kind === 'okada' ? 0.32 : -0.25;
+          activeRoot.position.set(
+            bus.mesh.position.x + Math.cos(headingY) * backOffset,
+            seatY,
+            bus.mesh.position.z - Math.sin(headingY) * backOffset
+          );
+          activeRoot.rotation.y = headingY + Math.PI / 2;
+          animateAvatar(player, 0, elapsed, 'crouch');
         } else {
-          activeRoot.visible = false;
-          activeRoot.position.set(bus.mesh.position.x, 0, bus.mesh.position.z);
+          // Riding inside Danfo / Keke: keep avatar visible seated inside!
+          activeRoot.visible = true;
+          activeRoot.position.set(bus.mesh.position.x, -0.15, bus.mesh.position.z);
+          activeRoot.rotation.y = bus.direction === 1 ? Math.PI / 2 : -Math.PI / 2;
+          animateAvatar(player, 0, elapsed, 'crouch');
         }
         world.update(dt, elapsed, activeRoot.position.x, activeRoot.position.z);
         if (riggedGlb) player.root.position.copy(activeRoot.position);
@@ -690,9 +704,9 @@ export const World3DView: React.FC<World3DViewProps> = ({
         setPlayerMapPos({ x: player.root.position.x, z: player.root.position.z });
       }
 
-      // 3-Mode Camera Switcher + Smooth Zoom In / Zoom Out (Mouse Wheel or +/- buttons!)
+      // 3-Mode Camera Switcher + Smooth Zoom In / Zoom Out + Cinematic Close-Up during Live Conversations!
       const mode = camModeRef.current;
-      const zMul = camZoomRef.current;
+      const zMul = modalOpenRef.current ? 0.58 : camZoomRef.current;
       if (mode === 'above') {
         camera.position.x += (player.root.position.x - camera.position.x) * Math.min(1, dt * 6);
         camera.position.y += (18.5 * zMul - camera.position.y) * Math.min(1, dt * 6);

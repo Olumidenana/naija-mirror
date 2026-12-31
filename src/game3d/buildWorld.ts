@@ -428,7 +428,13 @@ function makePoliceCheckpoint(): {
 function makeRentalCar(bodyHex = '#E2E8F0'): THREE.Group {
   const g = new THREE.Group();
   const paint = new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.26, metalness: 0.55 });
-  const glass = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.12, metalness: 0.75 });
+  const glass = new THREE.MeshStandardMaterial({
+    color: '#38BDF8',
+    roughness: 0.12,
+    metalness: 0.35,
+    transparent: true,
+    opacity: 0.38,
+  });
   const black = new THREE.MeshStandardMaterial({ color: '#0F172A', roughness: 0.6 });
   const chrome = new THREE.MeshStandardMaterial({ color: '#CBD5E1', roughness: 0.2, metalness: 0.8 });
   const hlMat = new THREE.MeshStandardMaterial({ color: '#FEF08A', emissive: '#FACC15', emissiveIntensity: 1.7 });
@@ -454,16 +460,18 @@ function makeRentalCar(bodyHex = '#E2E8F0'): THREE.Group {
   trunk.castShadow = true;
   g.add(trunk);
 
-  // Tapered Mid Cabin & Curved Roof Crown
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.56, 1.46), paint);
-  cabin.position.set(-0.1, 1.06, 0);
-  cabin.castShadow = true;
-  g.add(cabin);
+  // Hollow Open-Interior Cabin Pillars & Curved Roof Crown (so you ACTUALLY SEE yourself driving inside!)
+  const pillarCoords: [number, number][] = [
+    [0.58, 0.68], [0.58, -0.68], [-0.78, 0.68], [-0.78, -0.68],
+  ];
+  pillarCoords.forEach(([px, pz]) => {
+    const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.62, 0.1), paint);
+    pillar.position.set(px, 1.04, pz);
+    g.add(pillar);
+  });
 
-  const roofCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.72, 1.46, 14), paint);
-  roofCrown.rotation.z = Math.PI / 2;
-  roofCrown.scale.set(0.22, 1, 1);
-  roofCrown.position.set(-0.1, 1.36, 0);
+  const roofCrown = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.1, 1.46), paint);
+  roofCrown.position.set(-0.1, 1.38, 0);
   g.add(roofCrown);
 
   // Angled Front Windshield & Rear Window
@@ -1914,7 +1922,9 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     const parts: THREE.Mesh[] = [];
     v.mesh.traverse((o) => {
       if ((o as THREE.Mesh).isMesh && !o.userData?.isInkLine && !o.userData?.skipToon) {
-        parts.push(o as THREE.Mesh);
+        const mat = (o as THREE.Mesh).material;
+        const isTransparent = !Array.isArray(mat) && Boolean((mat as THREE.Material)?.transparent);
+        if (!isTransparent) parts.push(o as THREE.Mesh);
       }
     });
     for (const m of parts) {
