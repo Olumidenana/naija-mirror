@@ -7,12 +7,15 @@ import {
   Sparkles,
   Zap,
 } from 'lucide-react';
+import { AvatarConfig } from '../types/avatar';
 import { CivicAxes, DecisionRecord, MentalAxes, NigeriaZone } from '../types/game';
 import { getZoneProfile } from '../data/zones';
 import { REGIONAL_LIVE_EVENTS } from '../data/regionalEvents';
 import { RealLocationCoords } from '../game3d/osmTo3D';
 import { WorldHotspot } from '../game3d/buildWorld';
 import { EncounterOutcome, WorldEncounterModal } from './WorldEncounterModal';
+import { SpiderVerseActor } from './SpiderVerseActor';
+import { loadPersistentLife, savePersistentLife } from '../utils/lifeProgression';
 import { sound } from '../utils/sound';
 
 export type SceneId =
@@ -36,6 +39,7 @@ interface ScenePin {
 
 interface SpiderVerseLifeViewProps {
   playerName: string;
+  avatarConfig: AvatarConfig;
   zone: NigeriaZone;
   realCoords: RealLocationCoords | null;
   naira: number;
@@ -58,6 +62,7 @@ interface SpiderVerseLifeViewProps {
 
 export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
   playerName,
+  avatarConfig,
   zone,
   realCoords,
   naira,
@@ -75,7 +80,7 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
   const [nepaOff, setNepaOff] = useState(false);
   const [parallax, setParallax] = useState({ x: 0, y: 0 });
   const [toast, setToast] = useState<string | null>(
-    'Welcome home! Tap glowing spots on the artwork to live your Nigerian day.'
+    'Tap anywhere on the floor/street or any glowing spot — your character walks there live!'
   );
   const [activeEncounter, setActiveEncounter] = useState<WorldHotspot | null>(null);
   const [vehicleMode, setVehicleMode] = useState<'car' | 'okada' | null>(null);
@@ -86,11 +91,78 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
     totalSeconds: number;
   } | null>(null);
 
+  // Live Animated Character Position & Speech on the Spider-Verse Stage!
+  const [playerPos, setPlayerPos] = useState({ x: 46, y: 74 });
+  const [isWalking, setIsWalking] = useState(false);
+  const [facingLeft, setFacingLeft] = useState(false);
+  const [playerSpeech, setPlayerSpeech] = useState<string | null>('New day in Naija!');
+
+  // Live Animated Moving Danfo & Okada Traffic across the Spider-Verse Street!
+  const [danfoX, setDanfoX] = useState(-15);
+  const [okadaX, setOkadaX] = useState(112);
+  const [npcTalkIdx, setNpcTalkIdx] = useState(0);
+
+  // Persistent Real-Time Life Progression (NYSC Month 1 -> Month 12 POP Graduation!)
+  const [lifeState, setLifeState] = useState(() => loadPersistentLife(avatarConfig.outfit));
+
   const zoneProfile = getZoneProfile(zone);
 
   const showToast = (msg: string) => {
     setToast(msg);
     setTimeout(() => setToast(null), 3400);
+  };
+
+  const sayLine = (line: string) => {
+    setPlayerSpeech(line);
+    setTimeout(() => setPlayerSpeech(null), 2800);
+  };
+
+  // Continuous 30fps live traffic animation (Yellow Danfo + Red Okada cruising the Spider-Verse street!)
+  useEffect(() => {
+    const id = setInterval(() => {
+      setDanfoX((x) => (x > 116 ? -18 : x + 0.55));
+      setOkadaX((x) => (x < -16 ? 116 : x - 0.85));
+    }, 35);
+    return () => clearInterval(id);
+  }, []);
+
+  // Rotate live NPC street chatter bubbles every 5 seconds
+  useEffect(() => {
+    const id = setInterval(() => setNpcTalkIdx((i) => i + 1), 5000);
+    return () => clearInterval(id);
+  }, []);
+
+  // Advance Real-Life Month (NYSC Allawee + Month 12 Passing Out Parade POP!)
+  const handleAdvanceMonth = () => {
+    sound.playReveal();
+    const nextMonth = lifeState.month + 1;
+    const isNysc = avatarConfig.outfit === 'nysc';
+    const justGraduated = isNysc && nextMonth >= 12 && !lifeState.graduatedPop;
+    const updated = {
+      month: nextMonth,
+      graduatedPop: lifeState.graduatedPop || justGraduated,
+      roleLabel: isNysc
+        ? justGraduated || lifeState.graduatedPop
+          ? 'Ex-Corper (POP 🎓)'
+          : 'NYSC Corper'
+        : lifeState.roleLabel,
+    };
+    setLifeState(updated);
+    savePersistentLife(updated);
+
+    if (justGraduated) {
+      onApplyAction({ naira: 77000, peace: 15 }, { agency: 12 }, { civicGrit: 8 });
+      showToast('🎓 CONGRATS! 12 MONTHS COMPLETE — NYSC PASSING OUT PARADE (POP)!! (+₦77,000 Allawee)');
+      sayLine('POP DONE!! I made it!! 🎓🇳🇬');
+    } else if (isNysc && !lifeState.graduatedPop) {
+      onApplyAction({ naira: 77000 }, {}, {});
+      showToast(`📅 Month ${nextMonth}/12 NYSC: ₦77,000 Allawee alert landed!`);
+      sayLine(`Month ${nextMonth} Allawee just drop! 💸`);
+    } else {
+      onApplyAction({ naira: 45000, peace: -4 }, {}, {});
+      showToast(`📅 Month ${nextMonth}: Monthly hustle pay (+₦45,000) & bills cleared!`);
+      sayLine(`Month ${nextMonth} — we keep moving!`);
+    }
   };
 
   /** Lagos Life-style automatic character action & travel countdown! */
@@ -565,12 +637,23 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
       }}
       className="relative w-screen h-[100dvh] overflow-hidden bg-[#0A0E0C] select-none"
     >
-      {/* Full-Bleed Spider-Verse / Afro-Comic Panoramic Scene with Smooth 2.5D Parallax! */}
+      {/* Full-Bleed Spider-Verse / Afro-Comic Panoramic Scene — TAP ANYWHERE TO WALK YOUR CHARACTER THERE! */}
       <div
-        style={{
-          transform: `translate3d(${parallax.x}px, ${parallax.y}px, 0) scale(1.06)`,
+        onClick={(e) => {
+          if (activeEncounter || activeTask) return;
+          const rect = e.currentTarget.getBoundingClientRect();
+          const tx = Math.max(10, Math.min(90, ((e.clientX - rect.left) / rect.width) * 100));
+          const ty = Math.max(54, Math.min(82, ((e.clientY - rect.top) / rect.height) * 100));
+          setFacingLeft(tx < playerPos.x);
+          setPlayerPos({ x: tx, y: ty });
+          setIsWalking(true);
+          sound.playTap();
+          setTimeout(() => setIsWalking(false), 750);
         }}
-        className="absolute inset-0 transition-transform duration-300 ease-out"
+        style={{
+          transform: `translate3d(${parallax.x}px, ${parallax.y}px, 0) scale(1.04)`,
+        }}
+        className="absolute inset-0 transition-transform duration-300 ease-out cursor-pointer"
       >
         <img
           src={currentMeta.img}
@@ -580,16 +663,115 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
           }`}
         />
         {/* Subtle Spider-Verse Halftone Vignette for Readability */}
-        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/65" />
+        <div className="absolute inset-0 bg-gradient-to-b from-black/45 via-transparent to-black/65 pointer-events-none" />
+
+        {/* LIVE MOVING YELLOW DANFO & RED OKADA CRUISING ACROSS THE STREET! */}
+        {scene === 'street' && (
+          <>
+            <div
+              style={{ left: `${danfoX}%`, top: '66%' }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none"
+            >
+              <div className="mb-1 px-2 py-0.5 rounded-full bg-[#FACC15] border-2 border-slate-950 text-[8.5px] font-extrabold text-slate-950 whitespace-nowrap shadow">
+                🚌 “OSHODI! IKEJA! ENTER WITH CHANGE!”
+              </div>
+              <svg viewBox="0 0 140 68" className="w-32 sm:w-40 drop-shadow-[0_8px_8px_rgba(0,0,0,0.55)]">
+                <rect x="8" y="14" width="120" height="40" rx="8" fill="#FACC15" stroke="#09090B" strokeWidth="4" />
+                <rect x="8" y="34" width="120" height="8" fill="#09090B" />
+                <rect x="18" y="20" width="22" height="12" rx="2" fill="#38BDF8" stroke="#09090B" strokeWidth="2.5" />
+                <rect x="46" y="20" width="22" height="12" rx="2" fill="#38BDF8" stroke="#09090B" strokeWidth="2.5" />
+                <rect x="74" y="20" width="22" height="12" rx="2" fill="#38BDF8" stroke="#09090B" strokeWidth="2.5" />
+                <rect x="102" y="20" width="18" height="13" rx="2" fill="#7DD3FC" stroke="#09090B" strokeWidth="2.5" />
+                <circle cx="32" cy="54" r="10" fill="#18181B" stroke="#09090B" strokeWidth="3" />
+                <circle cx="32" cy="54" r="4" fill="#CBD5E1" />
+                <circle cx="104" cy="54" r="10" fill="#18181B" stroke="#09090B" strokeWidth="3" />
+                <circle cx="104" cy="54" r="4" fill="#CBD5E1" />
+              </svg>
+            </div>
+
+            <div
+              style={{ left: `${okadaX}%`, top: '75%' }}
+              className="absolute -translate-x-1/2 -translate-y-1/2 z-10 pointer-events-none"
+            >
+              <svg viewBox="0 0 90 52" className="w-20 sm:w-24 -scale-x-100 drop-shadow-[0_6px_6px_rgba(0,0,0,0.5)]">
+                <circle cx="20" cy="38" r="10" fill="#18181B" stroke="#09090B" strokeWidth="3" />
+                <circle cx="70" cy="38" r="10" fill="#18181B" stroke="#09090B" strokeWidth="3" />
+                <path d="M20,38 L42,24 L62,24 L70,38" fill="none" stroke="#DC2626" strokeWidth="6" strokeLinecap="round" />
+                <rect x="30" y="16" width="24" height="8" rx="3" fill="#111827" stroke="#09090B" strokeWidth="2" />
+                <circle cx="48" cy="10" r="6" fill="#84CC16" stroke="#09090B" strokeWidth="2.5" />
+              </svg>
+            </div>
+          </>
+        )}
+
+        {/* LIVE MULTIPLAYER CITIZENS WITH REAL ROLES & TALKING COMIC BUBBLES! */}
+        {scene !== 'apartment' && (
+          <>
+            <div style={{ left: '24%', top: '74%' }} className="absolute -translate-x-1/2 -translate-y-1/2 z-10">
+              <SpiderVerseActor
+                config={{ skinTone: '#5C3422', headwear: 'fila', outfit: 'corporate', outfitColor: '#1E293B', expression: 'serious' }}
+                name="Dr. Tunde"
+                roleBadge="Lecturer"
+                speech={
+                  npcTalkIdx % 2 === 0
+                    ? '“Just finished lecturing — fuel ₦1,250 yet we keep showing up!”'
+                    : '“Election week: vote with facts, not WhatsApp forwards!”'
+                }
+                scale={0.9}
+              />
+            </div>
+
+            <div style={{ left: '76%', top: '74%' }} className="absolute -translate-x-1/2 -translate-y-1/2 z-10">
+              <SpiderVerseActor
+                config={{ skinTone: '#7C4830', headwear: 'afro', outfit: 'nysc', outfitColor: '#4D7C0F', expression: 'smile' }}
+                name="Chidinma"
+                roleBadge="NYSC M11"
+                facingLeft
+                speech={
+                  npcTalkIdx % 2 === 1
+                    ? '“1 month to NYSC POP!! 🎓 Hope Nigeria works for us!”'
+                    : '“Abeg don’t sell your 4-year vote for ₦10k rice o!”'
+                }
+                scale={0.9}
+              />
+            </div>
+          </>
+        )}
+
+        {/* YOUR OWN CUSTOMIZED SPIDER-VERSE CHARACTER — PHYSICALLY WALKING & ACTING LIVE ON STAGE! */}
+        <div
+          style={{ left: `${playerPos.x}%`, top: `${playerPos.y}%` }}
+          className="absolute -translate-x-1/2 -translate-y-1/2 z-20 transition-all duration-700 ease-out"
+        >
+          <SpiderVerseActor
+            config={avatarConfig}
+            name={playerName}
+            roleBadge={`${lifeState.roleLabel} • M${lifeState.month}`}
+            walking={isWalking || Boolean(activeTask)}
+            facingLeft={facingLeft}
+            speech={playerSpeech}
+            scale={1.08}
+          />
+        </div>
       </div>
 
       {/* CLEAN LAGOS LIFE MINIMAL SOFT-WHITE TOP BAR */}
       <header className="absolute top-3 inset-x-3 z-30 flex items-center justify-between gap-2 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-2 px-3.5 py-2 rounded-full bg-white/94 text-slate-900 shadow-lg border border-white">
-          <span className="font-display text-xs font-extrabold">Day {dayCount}</span>
+        <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/94 text-slate-900 shadow-lg border border-white">
+          <span className="font-display text-xs font-extrabold">
+            M{lifeState.month} • D{dayCount}
+          </span>
           <span className="text-emerald-600 font-mono-hud text-[10.5px] font-bold">
             🔋 {peace}%
           </span>
+          <button
+            type="button"
+            onClick={handleAdvanceMonth}
+            className="px-2 py-0.5 rounded-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-mono-hud text-[9px] font-extrabold uppercase cursor-pointer"
+            title="Advance 1 Month (NYSC Allawee / POP at Month 12!)"
+          >
+            +1 Mo
+          </button>
         </div>
 
         <div className="pointer-events-auto hidden sm:flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-white/94 text-slate-900 shadow-lg border border-white">
@@ -672,7 +854,14 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
           <button
             key={pin.id}
             type="button"
-            onClick={pin.action}
+            onClick={() => {
+              // Physically walk your character toward the tapped spot before performing it!
+              setFacingLeft(pin.x < playerPos.x);
+              setPlayerPos({ x: pin.x, y: Math.max(54, Math.min(82, pin.y + 8)) });
+              setIsWalking(true);
+              setTimeout(() => setIsWalking(false), 750);
+              pin.action();
+            }}
             style={{ left: `${pin.x}%`, top: `${pin.y}%` }}
             className={`absolute -translate-x-1/2 -translate-y-1/2 z-20 group flex items-center gap-1.5 px-3 py-2 rounded-full font-display text-xs font-extrabold shadow-[0_8px_24px_rgba(0,0,0,0.55)] border-2 transition-all hover:scale-105 active:scale-95 cursor-pointer ${
               pin.highlight

@@ -445,6 +445,7 @@ export default function App() {
       {(screen === 'home' || screen === 'street') && (
         <SpiderVerseLifeView
           playerName={playerName}
+          avatarConfig={avatar}
           zone={zone}
           realCoords={realCoords}
           naira={naira}
