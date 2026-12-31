@@ -1424,8 +1424,16 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
   scene.add(taxiCar);
 
   // Upgrade Danfos & Sedans cleanly to real sculpted .glb 3D assets from public/models/vehicles/!
-  void upgradeGroupWithGLB(d1, '/models/vehicles/danfo.glb', { targetLength: 4.1, tintHex: '#FACC15' });
-  void upgradeGroupWithGLB(d2, '/models/vehicles/danfo.glb', { targetLength: 4.1, tintHex: '#FACC15' });
+  void upgradeGroupWithGLB(d1, '/models/vehicles/danfo.glb', {
+    targetLength: 4.1,
+    rotateY: Math.PI / 2,
+    tintHex: '#FACC15',
+  });
+  void upgradeGroupWithGLB(d2, '/models/vehicles/danfo.glb', {
+    targetLength: 4.1,
+    rotateY: Math.PI / 2,
+    tintHex: '#FACC15',
+  });
   void upgradeGroupWithGLB(rentalCar, '/models/vehicles/sedan.glb', {
     targetLength: 3.7,
     rotateY: Math.PI / 2,
