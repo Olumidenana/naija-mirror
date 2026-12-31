@@ -752,20 +752,22 @@ function makeSkyDomeTexture(isNight: boolean): THREE.CanvasTexture {
       ctx.fillRect((i * 83) % 512, (i * 41) % 135, i % 4 === 0 ? 2 : 1, i % 4 === 0 ? 2 : 1);
     }
   } else {
-    grad.addColorStop(0.0, '#1D4ED8');
-    grad.addColorStop(0.32, '#38BDF8');
-    grad.addColorStop(0.62, '#FDE68A');
-    grad.addColorStop(0.82, '#FDBA74');
-    grad.addColorStop(1.0, '#D6B88C');
+    // Rich Afro-Comic / Spider-Verse Golden-Hour Sunset Sky matching our front-page hero-nigeria.jpg!
+    grad.addColorStop(0.0, '#1E1B4B');
+    grad.addColorStop(0.28, '#4338CA');
+    grad.addColorStop(0.54, '#C026D3');
+    grad.addColorStop(0.74, '#F97316');
+    grad.addColorStop(0.9, '#FACC15');
+    grad.addColorStop(1.0, '#FDE68A');
     ctx.fillStyle = grad;
     ctx.fillRect(0, 0, 512, 256);
-    // Glowing golden afternoon sun halo
-    const sunG = ctx.createRadialGradient(360, 148, 4, 360, 148, 56);
-    sunG.addColorStop(0, 'rgba(255,253,230,1)');
-    sunG.addColorStop(0.35, 'rgba(254,240,138,0.65)');
-    sunG.addColorStop(1, 'rgba(254,240,138,0)');
+    // Bold comic golden sun disc + glow
+    const sunG = ctx.createRadialGradient(360, 152, 8, 360, 152, 68);
+    sunG.addColorStop(0, 'rgba(255,254,230,1)');
+    sunG.addColorStop(0.32, 'rgba(250,204,21,0.85)');
+    sunG.addColorStop(1, 'rgba(249,115,22,0)');
     ctx.fillStyle = sunG;
-    ctx.fillRect(300, 90, 120, 120);
+    ctx.fillRect(290, 84, 140, 140);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -1694,6 +1696,8 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
 
       if (!blocked) {
         v.mesh.position.x += v.speed * v.direction * dt;
+        // Subtle live engine suspension bounce so moving Danfos, Kekes, Okadas & Vans feel alive!
+        v.mesh.position.y = Math.abs(Math.sin(elapsed * 14 + idx * 1.7)) * 0.045;
         // GTA-Style Dynamic Traffic Bubble: keep Danfos, Kekes, Okadas & Propaganda Van streaming around the player anywhere in Nigeria!
         const relX = v.mesh.position.x - playerX;
         const relZ = v.mesh.position.z - playerZ;
@@ -1901,8 +1905,26 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     { minX: -26.2, maxX: -23.8, minZ: 5.3, maxZ: 6.3 },
   ];
 
-  // Transform the entire 3D Nigerian world into Afro-Comic Cel-Shaded 3D with crisp comic ink outlines!
-  applyAfroComicStyle(scene, { addInkEdges: true, inkColor: 0x16110e, edgeThreshold: 30 });
+  // Transform the entire 3D Nigerian world into Afro-Comic Cel-Shaded 3D with bold black comic ink outlines!
+  applyAfroComicStyle(scene, { addInkEdges: true, inkColor: 0x0d0908, edgeThreshold: 24 });
+
+  // Also add bold Spider-Verse Inverted-Hull Black Outlines to every moving Danfo, Keke, Okada, Sedan & Van!
+  const vOutlineMat = new THREE.MeshBasicMaterial({ color: '#0D0908', side: THREE.BackSide });
+  vehicles.forEach((v) => {
+    const parts: THREE.Mesh[] = [];
+    v.mesh.traverse((o) => {
+      if ((o as THREE.Mesh).isMesh && !o.userData?.isInkLine && !o.userData?.skipToon) {
+        parts.push(o as THREE.Mesh);
+      }
+    });
+    for (const m of parts) {
+      const hull = new THREE.Mesh(m.geometry, vOutlineMat);
+      hull.scale.setScalar(1.035);
+      hull.userData.isInkLine = true;
+      hull.raycast = () => {};
+      m.add(hull);
+    }
+  });
 
   return {
     hotspots,

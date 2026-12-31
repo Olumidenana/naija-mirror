@@ -30,10 +30,10 @@ export function applyAfroComicStyle(
   root: THREE.Object3D,
   options: { addInkEdges?: boolean; inkColor?: number; edgeThreshold?: number } = {}
 ): void {
-  const { addInkEdges = false, inkColor = 0x16110e, edgeThreshold = 28 } = options;
+  const { addInkEdges = false, inkColor = 0x0d0908, edgeThreshold = 26 } = options;
   const gradMap = getToonGradientMap();
   const inkLineMat = addInkEdges
-    ? new THREE.LineBasicMaterial({ color: inkColor, transparent: true, opacity: 0.62 })
+    ? new THREE.LineBasicMaterial({ color: inkColor, transparent: false, opacity: 1.0 })
     : null;
 
   const meshesToOutline: THREE.Mesh[] = [];
