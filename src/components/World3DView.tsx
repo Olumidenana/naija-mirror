@@ -292,8 +292,8 @@ export const World3DView: React.FC<World3DViewProps> = ({
     streamChunkAt(0, 0);
 
     const player = createAvatarMesh(avatarConfig);
-    // Spawn right outside your Apartment doorstep facing the live Nigerian street!
-    player.root.position.set(-12, 0, -8.5);
+    // Spawn cleanly on the North sidewalk outside your Apartment facing the bustling Nigerian avenue & live traffic!
+    player.root.position.set(-12, 0.085, -5.0);
     player.root.rotation.y = 0;
     scene.add(player.root);
 
@@ -870,8 +870,8 @@ export const World3DView: React.FC<World3DViewProps> = ({
         <div className="pointer-events-none fixed inset-0 z-40 bg-rose-500/30 border-4 border-rose-500" />
       )}
 
-      {/* Live Player-Centered Open-World Radar Mini-Map (GTA / Lagos Life style!) */}
-      <div className="absolute top-[74px] right-3 z-20 w-28 h-24 rounded-2xl bg-black/75 backdrop-blur-md border border-white/20 overflow-hidden pointer-events-none">
+      {/* Live Player-Centered Open-World Radar Mini-Map (Cleanly docked below top toolbar — zero overlap!) */}
+      <div className="absolute top-[116px] right-3 z-20 w-24 h-20 rounded-2xl bg-black/75 backdrop-blur-md border border-white/20 overflow-hidden pointer-events-none">
         {/* 8 Landmarks plotted relative to live player position */}
         {[
           { id: 'apartment', x: -12, z: -9.2, color: '#38BDF8' },
@@ -907,55 +907,106 @@ export const World3DView: React.FC<World3DViewProps> = ({
         </span>
       </div>
 
-      {/* Top Floating 3D Game HUD */}
-      <header className="absolute top-3 inset-x-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-        <div className="pointer-events-auto flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-black/75 backdrop-blur-md border border-white/15">
-          <div>
-            <p className="font-display text-xs font-extrabold text-white leading-none">
-              {playerName} <span className="text-emerald-400 font-mono-hud text-[10px]">({zoneProfile.shortLabel})</span>
-            </p>
-            <div className="flex items-center gap-2 mt-1 font-mono-hud text-[10px] font-bold">
-              <span className="flex items-center gap-0.5 mr-1">
-                {[0, 1, 2].map((i) => (
-                  <Heart
-                    key={i}
-                    className={`w-3.5 h-3.5 ${
-                      i < lives ? 'text-rose-500 fill-rose-500' : 'text-zinc-600'
-                    }`}
-                  />
-                ))}
-              </span>
-              <span className="text-emerald-300">🔋 {peace}%</span>
-              <span className="text-[#FACC15]">₦{naira.toLocaleString()}</span>
+      {/* Top Floating 3D Game HUD — Clean 2-Row Flex Layout (ZERO Overlap on Mobile or Desktop!) */}
+      <header className="absolute top-2.5 inset-x-2.5 z-30 flex flex-col gap-1.5 pointer-events-none">
+        {/* Row 1: Player Stats + Primary Actions (Map, Phone, Inside) */}
+        <div className="flex items-center justify-between gap-2">
+          <div className="pointer-events-auto flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-black/75 backdrop-blur-md border border-white/15">
+            <div>
+              <p className="font-display text-[11px] font-extrabold text-white leading-none">
+                {playerName}{' '}
+                <span className="text-emerald-400 font-mono-hud text-[9.5px]">
+                  ({zoneProfile.shortLabel})
+                </span>
+              </p>
+              <div className="flex items-center gap-2 mt-1 font-mono-hud text-[10px] font-bold">
+                <span className="flex items-center gap-0.5">
+                  {[0, 1, 2].map((i) => (
+                    <Heart
+                      key={i}
+                      className={`w-3 h-3 ${
+                        i < lives ? 'text-rose-500 fill-rose-500' : 'text-zinc-600'
+                      }`}
+                    />
+                  ))}
+                </span>
+                <span className="text-emerald-300">🔋 {peace}%</span>
+                <span className="text-[#FACC15]">₦{naira.toLocaleString()}</span>
+              </div>
             </div>
+          </div>
+
+          <div className="pointer-events-auto flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => {
+                sound.playTap();
+                onOpenMap();
+              }}
+              className="flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/15 font-mono-hud text-[10px] font-bold text-emerald-300 uppercase cursor-pointer"
+              title="Open Nigeria Map"
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>Map</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                sound.playTap();
+                onOpenPhone('home');
+              }}
+              className="relative flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-[#FACC15] text-zinc-950 font-mono-hud text-[10px] font-extrabold uppercase cursor-pointer"
+              title="Open Phone"
+            >
+              <Smartphone className="w-3.5 h-3.5" />
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] flex items-center justify-center">
+                  {unreadCount}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                sound.playTap();
+                onBackToAvatar();
+              }}
+              className="flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-emerald-500/25 hover:bg-emerald-500/40 backdrop-blur-md border border-emerald-400/50 font-mono-hud text-[10px] font-extrabold text-emerald-200 uppercase cursor-pointer"
+              title="Go Inside Apartment"
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span>Inside</span>
+            </button>
           </div>
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-1.5">
-          <div className="px-2.5 py-2 rounded-2xl bg-black/75 backdrop-blur-md border border-emerald-400/30 font-mono-hud text-[10px] font-extrabold text-emerald-300 flex items-center gap-1">
-            <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>{completedIds.length}/5</span>
+        {/* Row 2: Compact Secondary World Controls (Day/Night, NEPA, Zoom, Cam, Progress) */}
+        <div className="pointer-events-auto flex items-center gap-1.5 overflow-x-auto pb-0.5">
+          <div className="px-2 py-1 rounded-xl bg-black/70 border border-emerald-400/30 font-mono-hud text-[9.5px] font-extrabold text-emerald-300 flex items-center gap-1 shrink-0">
+            <CheckCircle2 className="w-3 h-3" />
+            <span>{completedIds.length}/6</span>
           </div>
 
           <button
             type="button"
             onClick={toggleDayNight}
-            className="flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/15 font-mono-hud text-[10px] font-bold text-amber-200 uppercase cursor-pointer"
-            title="Switch Day / Night"
+            className="px-2 py-1 rounded-xl bg-black/70 hover:bg-black/90 border border-white/15 font-mono-hud text-[9.5px] font-bold text-amber-200 uppercase cursor-pointer shrink-0"
           >
-            <span>{isNight ? '🌙 Night' : '☀️ Day'}</span>
+            {isNight ? '🌙 Night' : '☀️ Day'}
           </button>
 
           <button
             type="button"
             onClick={toggleNepa}
-            className={`flex items-center gap-1 px-2.5 py-2 rounded-2xl font-mono-hud text-[10px] font-extrabold uppercase border transition cursor-pointer ${
+            className={`flex items-center gap-1 px-2 py-1 rounded-xl font-mono-hud text-[9.5px] font-extrabold uppercase border transition cursor-pointer shrink-0 ${
               nepaBlackout
                 ? 'bg-[#FACC15] text-zinc-950 border-white'
-                : 'bg-black/75 text-[#FACC15] border-[#FACC15]/40'
+                : 'bg-black/70 text-[#FACC15] border-[#FACC15]/40'
             }`}
           >
-            <Zap className="w-3.5 h-3.5" />
+            <Zap className="w-3 h-3" />
             <span>{nepaBlackout ? 'UP NEPA' : 'NEPA'}</span>
           </button>
 
@@ -965,7 +1016,7 @@ export const World3DView: React.FC<World3DViewProps> = ({
               sound.playTap();
               camZoomRef.current = THREE.MathUtils.clamp(camZoomRef.current - 0.22, 0.55, 2.15);
             }}
-            className="px-2 py-2 rounded-2xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/15 font-mono-hud text-xs font-extrabold text-white cursor-pointer"
+            className="px-2 py-1 rounded-xl bg-black/70 hover:bg-black/90 border border-white/15 font-mono-hud text-[10px] font-extrabold text-white cursor-pointer shrink-0"
             title="Zoom In"
           >
             +
@@ -976,7 +1027,7 @@ export const World3DView: React.FC<World3DViewProps> = ({
               sound.playTap();
               camZoomRef.current = THREE.MathUtils.clamp(camZoomRef.current + 0.22, 0.55, 2.15);
             }}
-            className="px-2 py-2 rounded-2xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/15 font-mono-hud text-xs font-extrabold text-white cursor-pointer"
+            className="px-2 py-1 rounded-xl bg-black/70 hover:bg-black/90 border border-white/15 font-mono-hud text-[10px] font-extrabold text-white cursor-pointer shrink-0"
             title="Zoom Out"
           >
             −
@@ -988,59 +1039,15 @@ export const World3DView: React.FC<World3DViewProps> = ({
               sound.playTap();
               setCamMode((m) => (m === 'behind' ? 'above' : m === 'above' ? 'eyes' : 'behind'));
             }}
-            className="flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/15 font-mono-hud text-[10px] font-bold text-sky-300 uppercase cursor-pointer"
-            title="Switch Camera Perspective"
+            className="flex items-center gap-1 px-2 py-1 rounded-xl bg-black/70 hover:bg-black/90 border border-white/15 font-mono-hud text-[9.5px] font-bold text-sky-300 uppercase cursor-pointer shrink-0"
           >
-            <Eye className="w-3.5 h-3.5" />
+            <Eye className="w-3 h-3" />
             <span>{camMode}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              sound.playTap();
-              onOpenMap();
-            }}
-            className="flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/15 font-mono-hud text-[10px] font-bold text-emerald-300 uppercase cursor-pointer"
-            title="Open Nigeria Map"
-          >
-            <Compass className="w-3.5 h-3.5" />
-            <span>Map</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              sound.playTap();
-              onOpenPhone('home');
-            }}
-            className="relative flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-[#FACC15] text-zinc-950 font-mono-hud text-[10px] font-extrabold uppercase cursor-pointer"
-            title="Open Phone"
-          >
-            <Smartphone className="w-3.5 h-3.5" />
-            {unreadCount > 0 && (
-              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] flex items-center justify-center">
-                {unreadCount}
-              </span>
-            )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              sound.playTap();
-              onBackToAvatar();
-            }}
-            className="flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-emerald-500/25 hover:bg-emerald-500/40 backdrop-blur-md border border-emerald-400/50 font-mono-hud text-[10px] font-extrabold text-emerald-200 uppercase cursor-pointer"
-            title="Go Inside Apartment"
-          >
-            <Home className="w-3.5 h-3.5" />
-            <span>Inside</span>
           </button>
         </div>
       </header>
 
-      {/* GTA-Style Live Story Mission & Distance GPS Banner */}
+      {/* GTA-Style Live Story Mission & Distance GPS Banner (Left-aligned clear of Radar!) */}
       {(() => {
         const missions = [
           { id: 'bus-park', time: '8:15 AM', title: 'Morning Commute → Bus Park', x: -12, z: 10.6 },
@@ -1058,15 +1065,15 @@ export const World3DView: React.FC<World3DViewProps> = ({
           Math.round(Math.hypot(activeM.x - playerMapPos.x, activeM.z - playerMapPos.z))
         );
         return (
-          <div className="absolute top-[74px] sm:top-[116px] left-1/2 -translate-x-1/2 z-20 pointer-events-none max-w-[92vw]">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-2xl bg-black/80 backdrop-blur-md border border-[#FACC15]/55 shadow-lg">
-              <span className="font-mono-hud text-[9px] font-extrabold text-[#FACC15] uppercase whitespace-nowrap">
-                🎯 M{stepNum}/6 • {activeM.time}
+          <div className="absolute top-[116px] left-2.5 right-28 z-20 pointer-events-none">
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-2xl bg-black/80 backdrop-blur-md border border-[#FACC15]/55 shadow-lg max-w-full">
+              <span className="font-mono-hud text-[9px] font-extrabold text-[#FACC15] uppercase shrink-0">
+                🎯 M{stepNum}/6
               </span>
-              <span className="text-[10.5px] font-bold text-white truncate max-w-[180px] sm:max-w-none">
+              <span className="text-[10.5px] font-bold text-white truncate">
                 {activeM.title}
               </span>
-              <span className="font-mono-hud text-[9.5px] font-extrabold text-emerald-300 whitespace-nowrap">
+              <span className="font-mono-hud text-[9.5px] font-extrabold text-emerald-300 shrink-0">
                 ({distM}m)
               </span>
             </div>
@@ -1074,8 +1081,8 @@ export const World3DView: React.FC<World3DViewProps> = ({
         );
       })()}
 
-      {/* Live Behavioral Analysis Sidebar (Silently Tracking Choices & Movement!) */}
-      <aside className="absolute left-3 top-[74px] sm:top-[158px] z-20 w-44 sm:w-52 rounded-2xl bg-black/70 backdrop-blur-md border border-emerald-400/30 p-2.5 space-y-1.5 pointer-events-none">
+      {/* Live Behavioral Analysis Sidebar (Desktop only so mobile/tablet 3D viewport stays crystal-clear!) */}
+      <aside className="hidden lg:block absolute left-3 top-[160px] z-20 w-52 rounded-2xl bg-black/70 backdrop-blur-md border border-emerald-400/30 p-2.5 space-y-1.5 pointer-events-none">
         <div className="flex items-center justify-between">
           <span className="font-mono-hud text-[9px] font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1">
             <Activity className="w-3 h-3 animate-pulse" /> LIVE MIRROR LOG
@@ -1115,15 +1122,15 @@ export const World3DView: React.FC<World3DViewProps> = ({
         </div>
       )}
 
-      {/* Proximity Landmark Card */}
+      {/* Proximity Landmark Card (Positioned cleanly above action buttons with ZERO overlap!) */}
       {activeHotspot && !openEncounter && (
-        <div className="absolute bottom-36 inset-x-4 z-30 flex justify-center pointer-events-none">
-          <div className="animate-pop-in max-w-sm w-full rounded-2xl bg-black/85 backdrop-blur-md border-2 border-emerald-400/70 p-3 text-center shadow-2xl">
-            <p className="font-mono-hud text-[10px] font-extrabold uppercase tracking-widest text-[#FACC15]">
+        <div className="absolute bottom-[176px] inset-x-4 z-30 flex justify-center pointer-events-none">
+          <div className="animate-pop-in max-w-xs w-full rounded-2xl bg-black/85 backdrop-blur-md border-2 border-emerald-400/70 px-3 py-2 text-center shadow-2xl">
+            <p className="font-mono-hud text-[9.5px] font-extrabold uppercase tracking-widest text-[#FACC15]">
               {activeHotspot.emoji}{' '}
               {completedIds.includes(activeHotspot.id) ? 'VISITED • REPLAY?' : 'TAP ENTER (OR PRESS E)'}
             </p>
-            <h3 className="font-display text-base font-extrabold text-white">
+            <h3 className="font-display text-sm font-extrabold text-white">
               {activeHotspot.label}
             </h3>
           </div>
@@ -1269,9 +1276,6 @@ export const World3DView: React.FC<World3DViewProps> = ({
             style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
             className="w-12 h-12 rounded-full bg-[#FACC15] border-2 border-white shadow-[0_0_20px_rgba(250,204,21,0.5)]"
           />
-          <span className="absolute -bottom-5 font-mono-hud text-[9px] text-zinc-400 uppercase">
-            MOVE / WASD
-          </span>
         </div>
 
         <div className="pointer-events-auto flex flex-col items-end gap-2">
