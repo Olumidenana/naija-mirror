@@ -153,6 +153,16 @@ interface OsmResponse {
   elements: (OsmNode | OsmWay)[];
 }
 
+export interface RoadSegment {
+  ax: number;
+  az: number;
+  bx: number;
+  bz: number;
+  length: number;
+  isMajor: boolean;
+  name?: string;
+}
+
 export interface Osm3DResult {
   group: THREE.Group;
   buildingCount: number;
@@ -161,6 +171,8 @@ export interface Osm3DResult {
   marketCount: number;
   colliders: SolidCollider[];
   hotspots: WorldHotspot[];
+  majorRoads: RoadSegment[];
+  residentialParking: { x: number; z: number; yaw: number }[];
   streetNames: string[];
 }
 
@@ -415,6 +427,8 @@ export async function buildOsmNeighborhood3D(
     group.position.set(offsetX, 0, offsetZ);
     const colliders: SolidCollider[] = [];
     const hotspots: WorldHotspot[] = [];
+    const majorRoads: RoadSegment[] = [];
+    const residentialParking: { x: number; z: number; yaw: number }[] = [];
     const streetNamesSet = new Set<string>();
     let buildingCount = 0;
     let roadCount = 0;
@@ -475,10 +489,8 @@ export async function buildOsmNeighborhood3D(
         const bD = bMaxZ - bMinZ;
         const overlapsMainRoad =
           Math.hypot(offsetX, offsetZ) <= 10 &&
-          bMinX < 4.5 &&
-          bMaxX > -4.5 &&
-          bMinZ < 4.5 &&
-          bMaxZ > -4.5;
+          ((bMinZ < 4.9 && bMaxZ > -4.9 && bMaxX > -85 && bMinX < 85) ||
+            (bMinX < 4.4 && bMaxX > -4.4 && bMaxZ > -85 && bMinZ < 85));
         if (overlapsMainRoad) continue;
 
         const shape = new THREE.Shape();
@@ -520,9 +532,14 @@ export async function buildOsmNeighborhood3D(
       if (way.tags?.highway && roadCount < 85) {
         if (way.tags.name) streetNamesSet.add(way.tags.name);
 
+        const hw = way.tags.highway;
         const isBridge = way.tags.bridge === 'yes';
-        const isExpress = way.tags.highway === 'motorway' || way.tags.highway === 'trunk';
-        const roadWidth = isExpress ? 3.4 : way.tags.highway === 'primary' ? 2.6 : way.tags.highway === 'secondary' ? 2.0 : 1.4;
+        const isExpress = hw === 'motorway' || hw === 'trunk';
+        const isMajor =
+          isExpress || hw === 'primary' || hw === 'secondary' || hw === 'tertiary';
+        const isResidential =
+          hw === 'residential' || hw === 'unclassified' || hw === 'living_street' || hw === 'service';
+        const roadWidth = isExpress ? 3.4 : hw === 'primary' ? 2.6 : hw === 'secondary' ? 2.0 : hw === 'tertiary' ? 1.8 : 1.4;
         const railMat = new THREE.MeshStandardMaterial({ color: '#FACC15', roughness: 0.5 });
 
         for (let i = 0; i < pts.length - 1; i++) {
@@ -533,6 +550,26 @@ export async function buildOsmNeighborhood3D(
           const angle = -Math.atan2(b.z - a.z, b.x - a.x);
           const midX = (a.x + b.x) / 2;
           const midZ = (a.z + b.z) / 2;
+
+          // Record real OSM major road segments for AI traffic (cars ONLY drive on major roads!)
+          if (isMajor && segLen >= 3.2) {
+            majorRoads.push({
+              ax: offsetX + a.x,
+              az: offsetZ + a.z,
+              bx: offsetX + b.x,
+              bz: offsetZ + b.z,
+              length: segLen,
+              isMajor: true,
+              name: way.tags.name,
+            });
+          } else if (isResidential && segLen >= 4.0 && residentialParking.length < 4 && i === 0) {
+            // Save quiet residential curbside parking spot for an owner's car (never through-traffic!)
+            residentialParking.push({
+              x: offsetX + midX,
+              z: offsetZ + midZ,
+              yaw: angle,
+            });
+          }
 
           if (isBridge) {
             // Render real Nigerian Bridges / Flyovers (e.g. Mile 2 Bridge, Third Mainland, Ojota Flyover) with deck & yellow rails!
@@ -652,6 +689,8 @@ export async function buildOsmNeighborhood3D(
       marketCount,
       colliders,
       hotspots,
+      majorRoads,
+      residentialParking,
       streetNames: Array.from(streetNamesSet).slice(0, 4),
     };
   } catch {

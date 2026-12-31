@@ -291,6 +291,13 @@ export const World3DView: React.FC<World3DViewProps> = ({
         if (osm) {
           scene.add(osm.group);
           world.colliders.push(...osm.colliders);
+          // Route moving traffic ONLY onto real OSM major roads; quiet residential streets get parked resident cars only!
+          if (osm.majorRoads.length > 0) {
+            world.majorRoads.push(...osm.majorRoads);
+          }
+          if (osm.residentialParking.length > 0) {
+            world.parkResidentCars(osm.residentialParking);
+          }
           // Make REAL streamed OpenStreetMap fuel stations & markets interactive in your city!
           world.hotspots.push(...osm.hotspots);
           streamedChunks.push({ cx, cz, group: osm.group });

@@ -3,6 +3,7 @@ import { animateAvatar, createAvatarMesh, AnimatedAvatar } from './buildAvatar';
 import { applyAfroComicStyle } from './toonStyle';
 import { upgradeGroupWithGLB } from './assetLoader';
 import { NigeriaZone } from '../types/game';
+import type { RoadSegment } from './osmTo3D';
 
 export interface WorldHotspot {
   id:
@@ -35,6 +36,11 @@ export interface MovingVehicle {
   shout: string;
   stoppedTimer: number;
   isPlayerControlled?: boolean;
+  /** Optional real OSM major road segment this vehicle is currently following */
+  osmSegIndex?: number;
+  osmProgress?: number;
+  /** True when this is a resident's car parked/parking quietly off a major road */
+  isResidentParked?: boolean;
 }
 
 export interface WalkingPedestrian {
@@ -78,6 +84,8 @@ export interface WorldController {
   npcs: AnimatedAvatar[];
   pedestrians: WalkingPedestrian[];
   colliders: SolidCollider[];
+  majorRoads: RoadSegment[];
+  parkResidentCars: (spots: { x: number; z: number; yaw: number }[]) => void;
   guideArrow: THREE.Group;
   gpsRouteLine: THREE.Line;
   setNepaMode: (isBlackout: boolean) => void;
@@ -1632,6 +1640,48 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     applyEnvironment();
   };
 
+  const majorRoads: RoadSegment[] = [];
+  let residentCarsSpawned = 0;
+
+  const hitsAnyBuilding = (x: number, z: number, pad: number): boolean => {
+    for (let i = 0; i < colliders.length; i++) {
+      const c = colliders[i];
+      if (x > c.minX - pad && x < c.maxX + pad && z > c.minZ - pad && z < c.maxZ + pad) {
+        return true;
+      }
+    }
+    return false;
+  };
+
+  const parkResidentCars = (spots: { x: number; z: number; yaw: number }[]) => {
+    for (const spot of spots) {
+      if (residentCarsSpawned >= 2) break;
+      if (hitsAnyBuilding(spot.x, spot.z, 1.35)) continue;
+      const car = makeRentalCar(residentCarsSpawned === 0 ? '#CBD5E1' : '#94A3B8');
+      car.position.set(spot.x, 0.035, spot.z);
+      car.rotation.y = spot.yaw;
+      scene.add(car);
+      vehicles.push({
+        mesh: car,
+        kind: 'car',
+        speed: 0,
+        direction: 1,
+        halfLen: 1.85,
+        halfWid: 0.92,
+        shout: '🚗 RESIDENT CAR: "Parked neatly by the compound — no major road here."',
+        stoppedTimer: 0,
+        isResidentParked: true,
+      });
+      colliders.push({
+        minX: spot.x - 1.5,
+        maxX: spot.x + 1.5,
+        minZ: spot.z - 1.2,
+        maxZ: spot.z + 1.2,
+      });
+      residentCarsSpawned++;
+    }
+  };
+
   const update = (dt: number, elapsed: number, playerX = 0, playerZ = 0) => {
     // Keep the Sky Dome centered on the player so the golden horizon always surrounds you!
     skyDome.position.set(playerX, 0, playerZ);
@@ -1653,19 +1703,121 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     police.redSiren.emissiveIntensity = flashOn ? 2.6 : 0.25;
     police.blueSiren.emissiveIntensity = flashOn ? 0.25 : 2.6;
 
-    // Real lane-following traffic physics: vehicles brake behind slower/stopped vehicles AND stream with the player!
+    // ROAD-AWARE TRAFFIC PHYSICS:
+    // 1) When real OSM major roads exist, AI traffic drives STRICTLY along real OSM major road vectors.
+    // 2) When no major road exists on the map, traffic stays ONLY on the paved main avenue (never cutting between buildings!),
+    //    while quiet residential streets only have parked resident-owned cars.
     vehicles.forEach((v, idx) => {
-      if (v.isPlayerControlled) return; // GTA mode: player is driving this Okada or hired Sedan!
+      if (v.isPlayerControlled || v.isResidentParked) return;
       if (v.stoppedTimer > 0) {
         v.stoppedTimer = Math.max(0, v.stoppedTimer - dt);
         return;
       }
 
+      if (majorRoads.length > 0) {
+        // Assign vehicle to a real OSM major road segment if not yet on one
+        if (v.osmSegIndex === undefined || v.osmSegIndex >= majorRoads.length) {
+          v.osmSegIndex = idx % majorRoads.length;
+          v.osmProgress = ((idx * 0.29) % 0.85) + 0.05;
+        }
+        const seg = majorRoads[v.osmSegIndex];
+        const dx = seg.bx - seg.ax;
+        const dz = seg.bz - seg.az;
+        const len = Math.max(seg.length, 1);
+        const dirX = (dx / len) * v.direction;
+        const dirZ = (dz / len) * v.direction;
+        // Slight right-hand lane offset perpendicular to road direction
+        const perpX = -dirZ * 0.75;
+        const perpZ = dirX * 0.75;
+
+        // Slow down cleanly if player is standing ahead on this road
+        const toPX = playerX - v.mesh.position.x;
+        const toPZ = playerZ - v.mesh.position.z;
+        const pAhead = toPX * dirX + toPZ * dirZ;
+        const pLat = Math.abs(-toPX * dirZ + toPZ * dirX);
+        const speedMul =
+          pAhead > v.halfLen + 0.8 && pAhead < v.halfLen + 6.5 && pLat < v.halfWid + 0.8
+            ? 0.22
+            : 1.0;
+
+        const nextProg = (v.osmProgress ?? 0) + ((v.speed * speedMul * dt) / len) * v.direction;
+        const clamped = Math.max(0, Math.min(1, nextProg));
+        const nextX = seg.ax + dx * clamped + perpX;
+        const nextZ = seg.az + dz * clamped + perpZ;
+
+        // Never collide with another vehicle or clip through any building!
+        let blocked = hitsAnyBuilding(nextX, nextZ, Math.max(v.halfWid, 0.85));
+        if (!blocked) {
+          for (let j = 0; j < vehicles.length; j++) {
+            if (j === idx) continue;
+            const other = vehicles[j];
+            const dist = Math.hypot(other.mesh.position.x - nextX, other.mesh.position.z - nextZ);
+            if (dist < v.halfLen + other.halfLen + 1.4) {
+              // Check if other is ahead in our travel direction
+              const ahead = (other.mesh.position.x - v.mesh.position.x) * dirX + (other.mesh.position.z - v.mesh.position.z) * dirZ;
+              if (ahead > 0) {
+                blocked = true;
+                break;
+              }
+            }
+          }
+        }
+
+        if (!blocked) {
+          v.osmProgress = nextProg;
+          v.mesh.position.x = nextX;
+          v.mesh.position.z = nextZ;
+          v.mesh.position.y = 0.035 + Math.abs(Math.sin(elapsed * 14 + idx * 1.7)) * 0.03;
+          v.mesh.rotation.y = Math.atan2(-dirZ, dirX);
+
+          // Reached end of this major road segment -> hop smoothly to a connected or next major road!
+          if (v.osmProgress >= 1 || v.osmProgress <= 0) {
+            const endX = v.direction === 1 ? seg.bx : seg.ax;
+            const endZ = v.direction === 1 ? seg.bz : seg.az;
+            let bestIdx = -1;
+            let bestStart = 0;
+            let bestDir: 1 | -1 = v.direction;
+            let bestDist = 7.5;
+
+            for (let s = 0; s < majorRoads.length; s++) {
+              if (s === v.osmSegIndex) continue;
+              const cand = majorRoads[s];
+              const dA = Math.hypot(cand.ax - endX, cand.az - endZ);
+              const dB = Math.hypot(cand.bx - endX, cand.bz - endZ);
+              if (dA < bestDist) {
+                bestDist = dA;
+                bestIdx = s;
+                bestStart = 0.02;
+                bestDir = 1;
+              }
+              if (dB < bestDist) {
+                bestDist = dB;
+                bestIdx = s;
+                bestStart = 0.98;
+                bestDir = -1;
+              }
+            }
+
+            if (bestIdx >= 0) {
+              v.osmSegIndex = bestIdx;
+              v.osmProgress = bestStart;
+              v.direction = bestDir;
+            } else {
+              // Turn smoothly around at the end of the corridor
+              v.direction = v.direction === 1 ? -1 : 1;
+              v.osmProgress = v.direction === 1 ? 0.02 : 0.98;
+            }
+          }
+        }
+        return;
+      }
+
+      // Fallback when OSM map has NO major road in this area:
+      // Keep traffic STRICTLY on the paved main avenue (z = ±2.0 / ±3.2) — NEVER teleport between buildings!
       let blocked = false;
       for (let j = 0; j < vehicles.length; j++) {
         if (j === idx) continue;
         const other = vehicles[j];
-        // Check lateral overlap (vehicles in the same or adjacent overlapping path NEVER hit each other!)
         const dz = Math.abs(other.mesh.position.z - v.mesh.position.z);
         if (dz > v.halfWid + other.halfWid + 0.45) continue;
 
@@ -1678,7 +1830,6 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
       }
 
       if (!blocked) {
-        // Smart driver awareness: slow down cleanly if player is standing visible ahead in the lane (unless player darts right into the car!)
         const pAhead = (playerX - v.mesh.position.x) * v.direction;
         const pLat = Math.abs(playerZ - v.mesh.position.z);
         const speedMul =
@@ -1686,22 +1837,19 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
             ? 0.25
             : 1.0;
 
-        v.mesh.position.x += v.speed * speedMul * v.direction * dt;
-        // Tires stay cleanly ON TOP of asphalt (y >= 0.035) with subtle engine suspension bounce!
-        v.mesh.position.y = 0.035 + Math.abs(Math.sin(elapsed * 14 + idx * 1.7)) * 0.035;
-        // GTA-Style Dynamic Traffic Bubble: keep Danfos, Kekes, Okadas & Propaganda Van streaming around the player anywhere in Nigeria!
-        const relX = v.mesh.position.x - playerX;
-        const relZ = v.mesh.position.z - playerZ;
-        if (v.direction === 1 && relX > 85) {
-          v.mesh.position.x = playerX - 78;
-          if (Math.abs(relZ) > 38) v.mesh.position.z = playerZ + (v.kind === 'okada' ? 3.2 : 2.0);
-        } else if (v.direction === -1 && relX < -85) {
-          v.mesh.position.x = playerX + 78;
-          if (Math.abs(relZ) > 38) v.mesh.position.z = playerZ - (v.kind === 'okada' ? 3.2 : 2.0);
-        } else if (Math.abs(relZ) > 65) {
-          // Player rode far North or South into a new Nigerian district — bring traffic to their new street!
-          v.mesh.position.z = playerZ + (v.direction === 1 ? 2.4 : -2.4);
-          v.mesh.position.x = playerX + (v.direction === 1 ? -45 - idx * 9 : 45 + idx * 9);
+        const nextX = v.mesh.position.x + v.speed * speedMul * v.direction * dt;
+        const laneZ = v.direction === 1 ? (v.kind === 'okada' ? 3.2 : 2.0) : (v.kind === 'okada' ? -3.2 : -2.0);
+        if (!hitsAnyBuilding(nextX, laneZ, v.halfWid)) {
+          v.mesh.position.x = nextX;
+          v.mesh.position.z = laneZ;
+          v.mesh.position.y = 0.035 + Math.abs(Math.sin(elapsed * 14 + idx * 1.7)) * 0.035;
+          v.mesh.rotation.y = v.direction === 1 ? 0 : Math.PI;
+        }
+        // Loop cleanly along the paved main avenue only (never warp into residential blocks!)
+        if (v.direction === 1 && v.mesh.position.x > 85) {
+          v.mesh.position.x = -82;
+        } else if (v.direction === -1 && v.mesh.position.x < -85) {
+          v.mesh.position.x = 82;
         }
       }
     });
@@ -1916,6 +2064,8 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     npcs,
     pedestrians,
     colliders,
+    majorRoads,
+    parkResidentCars,
     guideArrow,
     gpsRouteLine,
     setNepaMode,
