@@ -3,6 +3,8 @@ import {
   Compass,
   Home,
   MapPin,
+  Mic,
+  MicOff,
   Smartphone,
   Sparkles,
   Zap,
@@ -102,8 +104,39 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
   const [okadaX, setOkadaX] = useState(112);
   const [npcTalkIdx, setNpcTalkIdx] = useState(0);
 
-  // Persistent Real-Time Life Progression (NYSC Month 1 -> Month 12 POP Graduation!)
-  const [lifeState, setLifeState] = useState(() => loadPersistentLife(avatarConfig.outfit));
+  // Persistent Real-Time Life Progression (ALL Nigerian Roles: Working Man/Woman, Business, Tech, Educator, Student, NYSC!)
+  const [lifeState, setLifeState] = useState(() =>
+    loadPersistentLife(avatarConfig.outfit, avatarConfig.role)
+  );
+  const [micActive, setMicActive] = useState(false);
+  const micStreamRef = React.useRef<MediaStream | null>(null);
+
+  // Sync live NEPA generator audio hum when power cuts out!
+  useEffect(() => {
+    sound.setNepaGeneratorSound(nepaOff);
+    return () => sound.setNepaGeneratorSound(false);
+  }, [nepaOff]);
+
+  // Live Mic Check / Voice Loopback Toggle (hear your mic clearly & prepare for Milestone 2/3 Voice Rooms!)
+  const toggleMicCheck = async () => {
+    sound.playTap();
+    if (micActive) {
+      micStreamRef.current?.getTracks().forEach((t) => t.stop());
+      micStreamRef.current = null;
+      setMicActive(false);
+      showToast('🔇 Mic muted.');
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      micStreamRef.current = stream;
+      setMicActive(true);
+      sayLine('🎙️ Mic live! Testing voice...');
+      showToast('🎙️ Mic live & ready! (Proximity voice rooms unlock in Milestone 2/3)');
+    } catch {
+      showToast('🎙️ Mic permission denied — enable microphone access in your browser to talk!');
+    }
+  };
 
   const zoneProfile = getZoneProfile(zone);
 
@@ -132,36 +165,56 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
     return () => clearInterval(id);
   }, []);
 
-  // Advance Real-Life Month (NYSC Allawee + Month 12 Passing Out Parade POP!)
+  // Advance Real-Life Month across ALL Nigerian Career & Life Tracks!
   const handleAdvanceMonth = () => {
     sound.playReveal();
     const nextMonth = lifeState.month + 1;
-    const isNysc = avatarConfig.outfit === 'nysc';
-    const justGraduated = isNysc && nextMonth >= 12 && !lifeState.graduatedPop;
+    const role = lifeState.role;
+    const justHitYear = nextMonth >= 12 && !lifeState.graduatedPop;
     const updated = {
       month: nextMonth,
-      graduatedPop: lifeState.graduatedPop || justGraduated,
-      roleLabel: isNysc
-        ? justGraduated || lifeState.graduatedPop
-          ? 'Ex-Corper (POP 🎓)'
-          : 'NYSC Corper'
-        : lifeState.roleLabel,
+      graduatedPop: lifeState.graduatedPop || justHitYear,
+      role,
+      roleLabel:
+        role === 'nysc'
+          ? justHitYear || lifeState.graduatedPop
+            ? 'Ex-Corper (POP 🎓)'
+            : 'NYSC Corper'
+          : role === 'student'
+          ? justHitYear || lifeState.graduatedPop
+            ? 'Graduate 🎓'
+            : 'Uni Student'
+          : role === 'worker'
+          ? justHitYear || lifeState.graduatedPop
+            ? 'Senior Pro 💼'
+            : 'Working Pro'
+          : lifeState.roleLabel,
     };
     setLifeState(updated);
     savePersistentLife(updated);
 
-    if (justGraduated) {
-      onApplyAction({ naira: 77000, peace: 15 }, { agency: 12 }, { civicGrit: 8 });
-      showToast('🎓 CONGRATS! 12 MONTHS COMPLETE — NYSC PASSING OUT PARADE (POP)!! (+₦77,000 Allawee)');
-      sayLine('POP DONE!! I made it!! 🎓🇳🇬');
-    } else if (isNysc && !lifeState.graduatedPop) {
+    if (justHitYear) {
+      onApplyAction({ naira: 90000, peace: 14 }, { agency: 12 }, { civicGrit: 8 });
+      const milestoneMsg =
+        role === 'nysc'
+          ? '🎓 12 MONTHS COMPLETE — NYSC PASSING OUT PARADE (POP)!! (+₦90k)'
+          : role === 'student'
+          ? '🎓 FINAL YEAR COMPLETE — CONVOCATION DAY!! (+₦90k)'
+          : '🎉 1 FULL YEAR IN NAIJA — PROMOTION & ANNUAL BONUS!! (+₦90k)';
+      showToast(milestoneMsg);
+      sayLine('12 Months milestone unlocked!! 🎉🇳🇬');
+    } else if (role === 'nysc') {
       onApplyAction({ naira: 77000 }, {}, {});
       showToast(`📅 Month ${nextMonth}/12 NYSC: ₦77,000 Allawee alert landed!`);
       sayLine(`Month ${nextMonth} Allawee just drop! 💸`);
+    } else if (role === 'worker' || role === 'educator') {
+      onApplyAction({ naira: 85000, peace: -5 }, {}, {});
+      showToast(`📅 Month ${nextMonth}: Monthly salary (+₦85,000) landed after transport & bills!`);
+      sayLine(`Month ${nextMonth} salary in — budgeting mode! 💼`);
     } else {
-      onApplyAction({ naira: 45000, peace: -4 }, {}, {});
-      showToast(`📅 Month ${nextMonth}: Monthly hustle pay (+₦45,000) & bills cleared!`);
-      sayLine(`Month ${nextMonth} — we keep moving!`);
+      onApplyAction({ naira: 65000, peace: -6 }, { agency: 4 }, {});
+      showToast(`📅 Month ${nextMonth}: Hustle profit (+₦65,000) after fuel & diesel!`);
+      sayLine(`Month ${nextMonth} — we keep pushing! 💪`);
     }
   };
 
@@ -780,6 +833,19 @@ export const SpiderVerseLifeView: React.FC<SpiderVerseLifeViewProps> = ({
         </div>
 
         <div className="pointer-events-auto flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={toggleMicCheck}
+            className={`p-2 rounded-full shadow-lg border cursor-pointer transition ${
+              micActive
+                ? 'bg-emerald-500 text-slate-950 border-white animate-pulse'
+                : 'bg-white/94 text-slate-800 border-white'
+            }`}
+            title={micActive ? 'Mute Mic' : 'Enable Mic / Voice Check'}
+          >
+            {micActive ? <Mic className="w-3.5 h-3.5" /> : <MicOff className="w-3.5 h-3.5" />}
+          </button>
+
           <button
             type="button"
             onClick={() => {

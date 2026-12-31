@@ -1,7 +1,16 @@
-export type HeadwearStyle = 'afro' | 'lowcut' | 'fila' | 'zanna' | 'redcap' | 'bucket';
+export type HeadwearStyle =
+  | 'afro'
+  | 'braids'
+  | 'gele'
+  | 'lowcut'
+  | 'fila'
+  | 'zanna'
+  | 'redcap'
+  | 'bucket';
 export type OutfitStyle = 'tech' | 'native' | 'corporate' | 'nysc';
 export type BodyBuild = 'slim' | 'athletic' | 'broad';
 export type AvatarExpression = 'smile' | 'serious' | 'stressed' | 'surprised' | 'sleepy';
+export type LifeRole = 'worker' | 'business' | 'tech' | 'nysc' | 'student' | 'educator';
 
 export interface AvatarConfig {
   skinTone: string;
@@ -10,7 +19,17 @@ export interface AvatarConfig {
   outfitColor: string;
   bodyBuild?: BodyBuild;
   expression?: AvatarExpression;
+  role?: LifeRole;
 }
+
+export const LIFE_ROLE_OPTIONS: { id: LifeRole; label: string; emoji: string; sub: string }[] = [
+  { id: 'worker', label: 'Working Man/Woman', emoji: '💼', sub: '9–5 Salary & Rent' },
+  { id: 'business', label: 'Trader / Founder', emoji: '🏪', sub: 'Market, FX & Diesel' },
+  { id: 'tech', label: 'Tech / Creative', emoji: '💻', sub: 'Remote Hustle & Power' },
+  { id: 'educator', label: 'Lecturer / Medic', emoji: '🩺', sub: 'Public Institutions' },
+  { id: 'student', label: 'Uni Student', emoji: '📚', sub: 'Campus → Graduation' },
+  { id: 'nysc', label: 'NYSC Corper', emoji: '🇳🇬', sub: '12 Months → POP' },
+];
 
 export const SKIN_TONES = [
   { id: 'deep', label: 'Deep', hex: '#3E2216' },
@@ -21,9 +40,11 @@ export const SKIN_TONES = [
 
 export const HEADWEAR_OPTIONS: { id: HeadwearStyle; label: string; emoji: string }[] = [
   { id: 'afro', label: 'Afro', emoji: '🦱' },
+  { id: 'braids', label: 'Braids', emoji: '👩🏾‍🦱' },
+  { id: 'gele', label: 'Gele', emoji: '👑' },
   { id: 'lowcut', label: 'Lowcut', emoji: '💈' },
   { id: 'fila', label: 'Fila', emoji: '🎩' },
-  { id: 'zanna', label: 'Zanna', emoji: '👑' },
+  { id: 'zanna', label: 'Zanna', emoji: '🟢' },
   { id: 'redcap', label: 'Red Cap', emoji: '🧢' },
   { id: 'bucket', label: 'Bucket', emoji: '👒' },
 ];
@@ -59,11 +80,12 @@ export const OUTFIT_COLORS = [
 
 export const DEFAULT_AVATAR: AvatarConfig = {
   skinTone: '#5C3422',
-  headwear: 'fila',
+  headwear: 'afro',
   outfit: 'tech',
   outfitColor: '#10B981',
   bodyBuild: 'athletic',
   expression: 'smile',
+  role: 'worker',
 };
 
 export function randomizeAvatar(): AvatarConfig {

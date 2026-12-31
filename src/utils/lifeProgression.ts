@@ -1,21 +1,45 @@
-import { OutfitStyle } from '../types/avatar';
+import { LifeRole, OutfitStyle } from '../types/avatar';
 
 export interface PersistentLifeState {
-  month: number; // 1..12+ (Month 12 triggers NYSC POP if Corper!)
+  month: number; // 1..12+ (Tracks real Nigerian career & life milestones!)
   graduatedPop: boolean;
+  role: LifeRole;
   roleLabel: string;
 }
 
-const STORAGE_KEY = 'naija_mirror_life_v1';
+const STORAGE_KEY = 'naija_mirror_life_v2';
 
-export function getRoleLabel(outfit: OutfitStyle, graduatedPop: boolean): string {
-  if (outfit === 'nysc') return graduatedPop ? 'Ex-Corper (POP 🎓)' : 'NYSC Corper';
-  if (outfit === 'tech') return 'Tech Builder';
-  if (outfit === 'corporate') return 'Corporate Pro';
-  return 'Entrepreneur';
+export function getRoleLabel(role: LifeRole, graduatedPop: boolean): string {
+  switch (role) {
+    case 'nysc':
+      return graduatedPop ? 'Ex-Corper (POP 🎓)' : 'NYSC Corper';
+    case 'student':
+      return graduatedPop ? 'Graduate 🎓' : 'Uni Student';
+    case 'educator':
+      return 'Lecturer / Medic';
+    case 'business':
+      return 'Business Owner';
+    case 'tech':
+      return 'Tech Builder';
+    case 'worker':
+    default:
+      return graduatedPop ? 'Senior Pro 💼' : 'Working Pro';
+  }
 }
 
-export function loadPersistentLife(outfit: OutfitStyle): PersistentLifeState {
+export function inferRoleFromOutfit(outfit: OutfitStyle, explicitRole?: LifeRole): LifeRole {
+  if (explicitRole) return explicitRole;
+  if (outfit === 'nysc') return 'nysc';
+  if (outfit === 'tech') return 'tech';
+  if (outfit === 'corporate') return 'worker';
+  return 'business';
+}
+
+export function loadPersistentLife(
+  outfit: OutfitStyle,
+  explicitRole?: LifeRole
+): PersistentLifeState {
+  const activeRole = inferRoleFromOutfit(outfit, explicitRole);
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
@@ -25,7 +49,8 @@ export function loadPersistentLife(outfit: OutfitStyle): PersistentLifeState {
       return {
         month,
         graduatedPop,
-        roleLabel: getRoleLabel(outfit, graduatedPop),
+        role: activeRole,
+        roleLabel: getRoleLabel(activeRole, graduatedPop),
       };
     }
   } catch {
@@ -34,7 +59,8 @@ export function loadPersistentLife(outfit: OutfitStyle): PersistentLifeState {
   return {
     month: 1,
     graduatedPop: false,
-    roleLabel: getRoleLabel(outfit, false),
+    role: activeRole,
+    roleLabel: getRoleLabel(activeRole, false),
   };
 }
 

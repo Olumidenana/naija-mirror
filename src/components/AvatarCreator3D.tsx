@@ -1,12 +1,11 @@
-import React, { useEffect, useRef, useState } from 'react';
-import * as THREE from 'three';
-import { Dices, LocateFixed, Play, Undo2, Volume2, VolumeX, ZoomIn, ZoomOut } from 'lucide-react';
+import React, { useState } from 'react';
+import { Dices, LocateFixed, Play, Undo2, Volume2, VolumeX } from 'lucide-react';
 import {
   AvatarConfig,
-  BODY_OPTIONS,
   DEFAULT_AVATAR,
   EXPRESSION_OPTIONS,
   HEADWEAR_OPTIONS,
+  LIFE_ROLE_OPTIONS,
   OUTFIT_COLORS,
   OUTFIT_OPTIONS,
   randomizeAvatar,
@@ -14,11 +13,11 @@ import {
 } from '../types/avatar';
 import { NIGERIA_ZONES } from '../data/zones';
 import { NigeriaZone } from '../types/game';
-import { animateAvatar, createAvatarMesh } from '../game3d/buildAvatar';
 import { detectPlayerLocation, RealLocationCoords } from '../game3d/osmTo3D';
+import { SpiderVerseActor } from './SpiderVerseActor';
 import { sound } from '../utils/sound';
 
-type CreatorTab = 'hair' | 'skin' | 'body' | 'outfit' | 'city';
+type CreatorTab = 'hair' | 'skin' | 'role' | 'outfit' | 'city';
 
 interface AvatarCreator3DProps {
   initialAvatar?: AvatarConfig;
@@ -34,6 +33,11 @@ interface AvatarCreator3DProps {
   ) => void;
 }
 
+/**
+ * 100% Spider-Verse / Afro-Comic Character Studio — Zero old 3D box characters!
+ * Lets working men, working women, students, lecturers, traders, and corpers
+ * build their exact Afro-Comic Nigerian persona before stepping into the living canvas.
+ */
 export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
   initialAvatar = DEFAULT_AVATAR,
   initialName = '',
@@ -49,27 +53,6 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
   const [gpsCoords, setGpsCoords] = useState<RealLocationCoords | undefined>(undefined);
   const [gpsStatus, setGpsStatus] = useState<string | null>(null);
   const [tab, setTab] = useState<CreatorTab>('hair');
-  const [bustCamera, setBustCamera] = useState(true);
-
-  const handleRequestGps = async () => {
-    sound.playTap();
-    setGpsStatus('Detecting your real Nigerian location (GPS + Network)...');
-    const detected = await detectPlayerLocation();
-    if (detected) {
-      sound.playReveal();
-      setGpsCoords(detected.coords);
-      setZone(detected.zone);
-      setGpsStatus(
-        detected.source === 'gps'
-          ? `📍 GPS Locked: ${detected.coords.label}`
-          : `📡 Network Located: ${detected.coords.label} (Refine exact street in Map anytime!)`
-      );
-    } else {
-      setGpsStatus('Could not auto-detect — pick your state above or search your street in Map!');
-    }
-  };
-
-  const canvasHostRef = useRef<HTMLDivElement | null>(null);
 
   const updateAvatar = (patch: Partial<AvatarConfig>) => {
     sound.playTap();
@@ -88,93 +71,24 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
   const handleSurprise = () => {
     sound.playMessage();
     setHistory((h) => [...h.slice(-10), avatar]);
-    setAvatar(randomizeAvatar());
+    const rand = randomizeAvatar();
+    const randRole = LIFE_ROLE_OPTIONS[Math.floor(Math.random() * LIFE_ROLE_OPTIONS.length)].id;
+    setAvatar({ ...rand, role: randRole });
   };
 
-  // Live 3D Avatar Studio Stage (Vatar-inspired dark emerald-gold studio)
-  useEffect(() => {
-    const host = canvasHostRef.current;
-    if (!host) return;
-
-    const width = host.clientWidth || 400;
-    const height = host.clientHeight || 260;
-
-    const scene = new THREE.Scene();
-    scene.background = new THREE.Color('#0B1612');
-
-    const camera = new THREE.PerspectiveCamera(36, width / height, 0.1, 40);
-    if (bustCamera) {
-      camera.position.set(0, 1.82, 2.15);
-      camera.lookAt(0, 1.68, 0);
+  const handleRequestGps = async () => {
+    sound.playTap();
+    setGpsStatus('Detecting your real Nigerian location (GPS + Network)...');
+    const detected = await detectPlayerLocation();
+    if (detected) {
+      sound.playReveal();
+      setGpsCoords(detected.coords);
+      setZone(detected.zone);
+      setGpsStatus(`📍 Locked onto: ${detected.coords.label}`);
     } else {
-      camera.position.set(0, 1.45, 4.2);
-      camera.lookAt(0, 1.08, 0);
+      setGpsStatus('Pick your state in the City tab or search your street in Map!');
     }
-
-    const renderer = new THREE.WebGLRenderer({ antialias: true });
-    renderer.setSize(width, height);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.15;
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-    host.innerHTML = '';
-    host.appendChild(renderer.domElement);
-
-    scene.add(new THREE.HemisphereLight('#A7F3D0', '#18181B', 1.1));
-    const keyLight = new THREE.DirectionalLight('#FEF3C7', 1.6);
-    keyLight.position.set(2.5, 4.5, 4);
-    scene.add(keyLight);
-    const rimLight = new THREE.PointLight('#10B981', 1.6, 12);
-    rimLight.position.set(-2.5, 2.5, -2);
-    scene.add(rimLight);
-
-    const pedestal = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.05, 1.15, 0.14, 28),
-      new THREE.MeshStandardMaterial({ color: '#13241D', roughness: 0.45 })
-    );
-    pedestal.position.y = -0.07;
-    scene.add(pedestal);
-
-    const ring = new THREE.Mesh(
-      new THREE.RingGeometry(1.06, 1.16, 32),
-      new THREE.MeshBasicMaterial({ color: '#FACC15', side: THREE.DoubleSide })
-    );
-    ring.rotation.x = -Math.PI / 2;
-    ring.position.y = 0.01;
-    scene.add(ring);
-
-    // Render your customizable Afro-Comic 3D Nigerian character immediately (full Afro, caps, outfits & expressions!)
-    const char = createAvatarMesh(avatar);
-    scene.add(char.root);
-
-    let rafId = 0;
-    const clock = new THREE.Clock();
-
-    const loop = () => {
-      rafId = requestAnimationFrame(loop);
-      const elapsed = clock.getElapsedTime();
-      char.root.rotation.y = Math.sin(elapsed * 0.7) * 0.55;
-      animateAvatar(char, 0, elapsed);
-      renderer.render(scene, camera);
-    };
-    loop();
-
-    const handleResize = () => {
-      if (!host) return;
-      const w = host.clientWidth;
-      const h = host.clientHeight;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
-      renderer.setSize(w, h);
-    };
-    window.addEventListener('resize', handleResize);
-
-    return () => {
-      cancelAnimationFrame(rafId);
-      window.removeEventListener('resize', handleResize);
-      renderer.dispose();
-    };
-  }, [avatar, bustCamera]);
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -182,20 +96,22 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
     onEnterWorld(name.trim() || 'Citizen', zone, avatar, gpsCoords);
   };
 
+  const activeRoleLabel =
+    LIFE_ROLE_OPTIONS.find((r) => r.id === (avatar.role ?? 'worker'))?.label ?? 'Working Pro';
+
   return (
     <div className="min-h-[100dvh] bg-lagos-stage flex items-center justify-center sm:py-4 sm:px-4">
       <div className="w-full max-w-[440px] min-h-[100dvh] sm:min-h-[820px] sm:rounded-[34px] bg-[#0B100D] sm:border-[3px] sm:border-white/15 shadow-[0_25px_90px_rgba(0,0,0,0.92)] overflow-hidden flex flex-col">
-        {/* Top Accent Strip */}
         <div className="h-2 w-full danfo-stripes shrink-0" />
 
         {/* Header */}
         <div className="px-4 py-3 flex items-center justify-between border-b border-white/10">
           <div>
             <p className="font-mono-hud text-[9px] font-extrabold tracking-widest uppercase text-[#FACC15]">
-              🇳🇬 NIGERIA LIFE &amp; ELECTION SIM
+              🇳🇬 SPIDER-VERSE AFRO-COMIC EDITION
             </p>
             <h1 className="font-display text-lg font-extrabold text-white leading-tight">
-              Make Them Yours • <span className="text-emerald-400">NAIJA MIRROR</span>
+              Create Your Citizen • <span className="text-emerald-400">NAIJA MIRROR</span>
             </h1>
           </div>
           <button
@@ -212,46 +128,49 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
           </button>
         </div>
 
-        {/* Upper Half: Live 3D Avatar Studio with Undo, Surprise Me & Zoom */}
-        <div className="relative h-56 sm:h-60 w-full bg-[#0B1612] border-b border-white/10 shrink-0">
-          <div ref={canvasHostRef} className="w-full h-full" />
+        {/* Upper Stage: Live Spider-Verse Afro-Comic Character over Hero Twilight Skyline! */}
+        <div className="relative w-full h-[270px] sm:h-[290px] overflow-hidden border-b border-white/10 flex items-center justify-center">
+          <img
+            src="/art/hero-nigeria.jpg"
+            alt="Afro-Comic Nigeria Backdrop"
+            className="absolute inset-0 w-full h-full object-cover brightness-65 scale-105"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#0B100D] via-transparent to-black/40" />
 
-          {/* Left Floating Undo */}
-          <button
-            type="button"
-            disabled={history.length === 0}
-            onClick={handleUndo}
-            className="absolute left-3 top-1/2 -translate-y-1/2 w-10 h-10 rounded-full bg-black/70 hover:bg-black border border-white/15 disabled:opacity-30 flex items-center justify-center text-white cursor-pointer"
-            title="Undo"
-          >
-            <Undo2 className="w-4 h-4" />
-          </button>
+          {/* Live Spider-Verse Character Preview */}
+          <div className="relative z-10 -mt-3">
+            <SpiderVerseActor
+              config={avatar}
+              name={name.trim() || 'Citizen'}
+              roleBadge={activeRoleLabel}
+              speech="Ready for Naija! 🇳🇬"
+              scale={1.38}
+            />
+          </div>
 
-          {/* Right Floating Surprise Me + Zoom */}
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 flex flex-col gap-2">
+          {/* Floating Undo & Surprise Me Buttons */}
+          <div className="absolute top-3 right-3 z-20 flex flex-col gap-2">
+            <button
+              type="button"
+              onClick={handleUndo}
+              disabled={history.length === 0}
+              className="w-10 h-10 rounded-full bg-black/75 hover:bg-black disabled:opacity-35 border border-white/20 text-white flex items-center justify-center cursor-pointer"
+              title="Undo"
+            >
+              <Undo2 className="w-4 h-4" />
+            </button>
             <button
               type="button"
               onClick={handleSurprise}
-              className="w-10 h-10 rounded-full bg-[#FACC15] hover:bg-yellow-300 text-zinc-950 flex items-center justify-center shadow-lg cursor-pointer"
+              className="w-10 h-10 rounded-full bg-black/75 hover:bg-black border border-white/20 text-[#FACC15] flex items-center justify-center cursor-pointer"
               title="Surprise Me!"
             >
               <Dices className="w-4 h-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => {
-                sound.playTap();
-                setBustCamera((b) => !b);
-              }}
-              className="w-10 h-10 rounded-full bg-black/70 hover:bg-black border border-white/15 text-emerald-300 flex items-center justify-center cursor-pointer"
-              title={bustCamera ? 'Full Body' : 'Close-Up'}
-            >
-              {bustCamera ? <ZoomOut className="w-4 h-4" /> : <ZoomIn className="w-4 h-4" />}
-            </button>
           </div>
 
-          {/* 5 Live Expression Pills (Vatar-style!) */}
-          <div className="absolute bottom-2.5 inset-x-3 flex justify-center gap-1.5">
+          {/* 5 Live Expression Pills */}
+          <div className="absolute bottom-2.5 inset-x-3 z-20 flex justify-center gap-1.5">
             {EXPRESSION_OPTIONS.map((exp) => (
               <button
                 key={exp.id}
@@ -259,8 +178,8 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
                 onClick={() => updateAvatar({ expression: exp.id })}
                 className={`px-2 py-1 rounded-full text-[10px] font-bold border transition cursor-pointer ${
                   (avatar.expression ?? 'smile') === exp.id
-                    ? 'bg-emerald-500/30 border-emerald-400 text-white'
-                    : 'bg-black/70 border-white/15 text-zinc-300 hover:text-white'
+                    ? 'bg-[#FACC15] border-white text-zinc-950'
+                    : 'bg-black/75 border-white/20 text-zinc-200 hover:text-white'
                 }`}
               >
                 {exp.emoji} {exp.label}
@@ -278,9 +197,9 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
                 [
                   { id: 'hair', label: 'Hair' },
                   { id: 'skin', label: 'Skin' },
-                  { id: 'body', label: 'Body' },
+                  { id: 'role', label: 'Life Role' },
                   { id: 'outfit', label: 'Outfit' },
-                  { id: 'city', label: 'City' },
+                  { id: 'city', label: 'State' },
                 ] as { id: CreatorTab; label: string }[]
               ).map((t) => (
                 <button
@@ -290,9 +209,9 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
                     sound.playTap();
                     setTab(t.id);
                   }}
-                  className={`py-2 rounded-xl font-mono-hud text-[10px] font-extrabold uppercase transition cursor-pointer ${
+                  className={`py-2 rounded-xl font-display text-[11px] font-bold transition cursor-pointer ${
                     tab === t.id
-                      ? 'bg-emerald-500 text-zinc-950'
+                      ? 'bg-[#FACC15] text-zinc-950 shadow'
                       : 'text-zinc-400 hover:text-white'
                   }`}
                 >
@@ -301,18 +220,18 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
               ))}
             </div>
 
-            {/* Active Tab Panel */}
+            {/* Tab Controls */}
             <div className="min-h-[120px] rounded-2xl bg-white/[0.03] border border-white/10 p-3">
               {tab === 'hair' && (
-                <div className="grid grid-cols-3 gap-2">
+                <div className="grid grid-cols-4 gap-1.5">
                   {HEADWEAR_OPTIONS.map((h) => (
                     <button
                       key={h.id}
                       type="button"
                       onClick={() => updateAvatar({ headwear: h.id })}
-                      className={`py-2.5 px-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                      className={`py-2 px-1 rounded-xl text-[10.5px] font-bold border transition cursor-pointer ${
                         avatar.headwear === h.id
-                          ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                          ? 'bg-amber-500/25 border-[#FACC15] text-[#FACC15]'
                           : 'bg-black/40 border-white/10 text-zinc-300'
                       }`}
                     >
@@ -323,42 +242,50 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
               )}
 
               {tab === 'skin' && (
-                <div className="grid grid-cols-4 gap-2.5 py-2">
+                <div className="flex items-center justify-around py-3">
                   {SKIN_TONES.map((s) => (
                     <button
                       key={s.id}
                       type="button"
                       onClick={() => updateAvatar({ skinTone: s.hex })}
-                      className={`flex flex-col items-center gap-1.5 p-2 rounded-xl border transition cursor-pointer ${
-                        avatar.skinTone === s.hex
-                          ? 'border-[#FACC15] bg-[#FACC15]/15'
-                          : 'border-white/10 bg-black/40'
-                      }`}
+                      className="flex flex-col items-center gap-1.5 cursor-pointer"
                     >
                       <span
                         style={{ backgroundColor: s.hex }}
-                        className="w-9 h-9 rounded-full border-2 border-white/30"
+                        className={`w-11 h-11 rounded-full border-[3px] transition ${
+                          avatar.skinTone === s.hex
+                            ? 'border-[#FACC15] scale-110 shadow-[0_0_16px_rgba(250,204,21,0.5)]'
+                            : 'border-white/25'
+                        }`}
                       />
-                      <span className="text-[10px] font-bold text-zinc-200">{s.label}</span>
+                      <span className="text-[10px] font-bold text-zinc-300">{s.label}</span>
                     </button>
                   ))}
                 </div>
               )}
 
-              {tab === 'body' && (
-                <div className="grid grid-cols-3 gap-2 py-2">
-                  {BODY_OPTIONS.map((b) => (
+              {tab === 'role' && (
+                <div className="grid grid-cols-2 gap-1.5">
+                  {LIFE_ROLE_OPTIONS.map((r) => (
                     <button
-                      key={b.id}
+                      key={r.id}
                       type="button"
-                      onClick={() => updateAvatar({ bodyBuild: b.id })}
-                      className={`py-4 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-                        (avatar.bodyBuild ?? 'athletic') === b.id
-                          ? 'bg-emerald-500/25 border-emerald-400 text-emerald-200'
+                      onClick={() =>
+                        updateAvatar({
+                          role: r.id,
+                          outfit: r.id === 'nysc' ? 'nysc' : r.id === 'worker' ? 'corporate' : r.id === 'business' ? 'native' : 'tech',
+                        })
+                      }
+                      className={`p-2 rounded-xl text-left border transition cursor-pointer ${
+                        (avatar.role ?? 'worker') === r.id
+                          ? 'bg-emerald-500/25 border-emerald-400 text-emerald-100'
                           : 'bg-black/40 border-white/10 text-zinc-300'
                       }`}
                     >
-                      {b.label}
+                      <p className="text-[11px] font-extrabold leading-tight">
+                        {r.emoji} {r.label}
+                      </p>
+                      <p className="text-[9px] text-zinc-400 mt-0.5">{r.sub}</p>
                     </button>
                   ))}
                 </div>

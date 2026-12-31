@@ -133,7 +133,7 @@ export const SpiderVerseActor: React.FC<SpiderVerseActorProps> = ({
         {/* Neck */}
         <rect x="39" y="42" width="12" height="12" rx="4" fill={skin} stroke="#09090B" strokeWidth="2.5" />
 
-        {/* Afro / Back Hair Layer */}
+        {/* Afro / Braids Back Hair Layer */}
         {config.headwear === 'afro' && (
           <g fill="#111111" stroke="#09090B" strokeWidth="3">
             <circle cx="45" cy="22" r="22" />
@@ -141,6 +141,26 @@ export const SpiderVerseActor: React.FC<SpiderVerseActorProps> = ({
             <circle cx="63" cy="26" r="11" />
             <circle cx="34" cy="11" r="10" />
             <circle cx="56" cy="11" r="10" />
+          </g>
+        )}
+        {config.headwear === 'braids' && (
+          <g fill="#111111" stroke="#09090B" strokeWidth="2.8">
+            <ellipse cx="45" cy="20" rx="20" ry="15" />
+            <rect x="20" y="24" width="7" height="36" rx="3.5" />
+            <rect x="27" y="28" width="7" height="34" rx="3.5" />
+            <rect x="56" y="28" width="7" height="34" rx="3.5" />
+            <rect x="63" y="24" width="7" height="36" rx="3.5" />
+          </g>
+        )}
+        {config.headwear === 'gele' && (
+          <g>
+            <path
+              d="M21,24 Q45,-4 69,24 L62,14 Q45,4 28,14 Z"
+              fill="#F59E0B"
+              stroke="#09090B"
+              strokeWidth="3.2"
+            />
+            <ellipse cx="45" cy="14" rx="22" ry="9" fill="#D97706" stroke="#09090B" strokeWidth="3" />
           </g>
         )}
 

@@ -2,7 +2,41 @@
 
 class SoundEngine {
   private ctx: AudioContext | null = null;
+  private genOsc: OscillatorNode | null = null;
+  private genGain: GainNode | null = null;
   public enabled = true;
+
+  /** Subtle live Nigerian generator hum during NEPA blackouts + ambient street feel */
+  setNepaGeneratorSound(isNepaOff: boolean) {
+    if (!this.enabled || !isNepaOff) {
+      if (this.genOsc) {
+        try {
+          this.genOsc.stop();
+          this.genOsc.disconnect();
+        } catch {
+          // ignore
+        }
+        this.genOsc = null;
+      }
+      if (this.genGain) {
+        this.genGain.disconnect();
+        this.genGain = null;
+      }
+      return;
+    }
+    const ctx = this.getContext();
+    if (!ctx || this.genOsc) return;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(54, ctx.currentTime); // Low 54Hz "I Better Pass My Neighbor" hum
+    gain.gain.setValueAtTime(0.014, ctx.currentTime);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start();
+    this.genOsc = osc;
+    this.genGain = gain;
+  }
 
   private getContext(): AudioContext | null {
     if (!this.enabled || typeof window === 'undefined') return null;
