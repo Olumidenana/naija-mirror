@@ -15,8 +15,7 @@ import { recordUnlock } from './utils/retention';
 import { sound } from './utils/sound';
 import { TitleScreen } from './components/TitleScreen';
 import { AvatarCreator3D } from './components/AvatarCreator3D';
-import { CutawayLifeView } from './components/CutawayLifeView';
-import { World3DView } from './components/World3DView';
+import { SpiderVerseLifeView } from './components/SpiderVerseLifeView';
 import { MirrorReportView } from './components/MirrorReportView';
 import { NaijaPhoneOverlay, PhoneThread } from './components/NaijaPhoneOverlay';
 import { NigeriaMapOverlay } from './components/NigeriaMapOverlay';
@@ -142,7 +141,8 @@ export default function App() {
   const [avatar, setAvatar] = useState<AvatarConfig>(DEFAULT_AVATAR);
   const [soundEnabled, setSoundEnabled] = useState(true);
 
-  // Unified Continuous Life-Sim State (Shared across Home, 3D OSM Street, Map, Phone & Mirror!)
+  // Unified Continuous Life-Sim State (Shared across Spider-Verse Nigerian Scenes, Map, Phone & Endless Mirror!)
+  const [dayCount, setDayCount] = useState(1);
   const [naira, setNaira] = useState(25000);
   const [peace, setPeace] = useState(76);
   const [hunger, setHunger] = useState(80);
@@ -405,6 +405,11 @@ export default function App() {
         zoneLabel={zoneProfile.shortLabel}
         report={report}
         pulseData={pulseData}
+        onContinueLiving={() => {
+          // Endless Life Philosophy: life never stops — advance to Next Day & keep evolving!
+          setDayCount((d) => d + 1);
+          setScreen('home');
+        }}
         onReplay={resetRun}
       />
     );
@@ -437,40 +442,27 @@ export default function App() {
         />
       )}
 
-      {screen === 'home' && (
-        <CutawayLifeView
-          playerName={playerName}
-          zone={zone}
-          avatarConfig={avatar}
-          naira={naira}
-          peace={peace}
-          hunger={hunger}
-          unreadCount={unreadCount}
-          onApplyAction={applyProgress}
-          onOpenPhone={(tab) => setPhoneOpen(tab)}
-          onOpenMap={() => setMapOpen(true)}
-          onEditAvatar={() => setScreen('creator')}
-          onGoOutside={() => setScreen('street')}
-        />
-      )}
-
-      {screen === 'street' && (
-        <World3DView
+      {(screen === 'home' || screen === 'street') && (
+        <SpiderVerseLifeView
           playerName={playerName}
           zone={zone}
           realCoords={realCoords}
-          avatarConfig={avatar}
-          glbUrl={null}
           naira={naira}
           peace={peace}
-          mental={mental}
-          civic={civic}
-          completedIds={completedSpots}
+          dayCount={dayCount}
           unreadCount={unreadCount}
+          completedSpots={completedSpots}
           onApplyAction={applyProgress}
           onOpenPhone={(tab) => setPhoneOpen(tab)}
           onOpenMap={() => setMapOpen(true)}
-          onBackToAvatar={() => setScreen('home')}
+          onOpenLiveMirror={() =>
+            finishLife(
+              { energy: peace, naira: clamp(Math.round(naira / 500)), clout: 62 },
+              mental,
+              civic,
+              records
+            )
+          }
           onCommitBallot={handleCommitBallot}
         />
       )}

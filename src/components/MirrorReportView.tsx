@@ -24,6 +24,7 @@ interface MirrorReportViewProps {
     avgVoteLikelihood: number;
     avgMentalIndex: number;
   } | null;
+  onContinueLiving?: () => void;
   onReplay: () => void;
 }
 
@@ -110,6 +111,7 @@ export const MirrorReportView: React.FC<MirrorReportViewProps> = ({
   zoneLabel,
   report,
   pulseData,
+  onContinueLiving,
   onReplay,
 }) => {
   const [slide, setSlide] = useState(0);
@@ -513,11 +515,11 @@ export const MirrorReportView: React.FC<MirrorReportViewProps> = ({
 
                   <button
                     type="button"
-                    onClick={onReplay}
-                    className="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-zinc-300 font-semibold text-xs transition cursor-pointer"
+                    onClick={onContinueLiving ?? onReplay}
+                    className="flex items-center justify-center gap-1.5 py-3 px-3 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-200 font-semibold text-xs transition cursor-pointer"
                   >
                     <RotateCcw className="w-3.5 h-3.5" />
-                    <span>Play Again</span>
+                    <span>{onContinueLiving ? 'Keep Living →' : 'Play Again'}</span>
                   </button>
                 </div>
               </div>
