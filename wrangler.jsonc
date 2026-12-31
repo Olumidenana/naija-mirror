@@ -1,0 +1,16 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "naija-mirror",
+  "main": "worker/index.ts",
+  "compatibility_date": "2025-12-01",
+  "assets": {
+    "directory": "./dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application"
+  }
+  // After running: npx wrangler kv namespace create PULSE_KV
+  // Uncomment and paste your generated KV namespace id below to enable live nationwide stats:
+  // "kv_namespaces": [
+  //   { "binding": "PULSE_KV", "id": "YOUR_KV_NAMESPACE_ID" }
+  // ]
+}

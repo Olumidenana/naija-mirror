@@ -1,0 +1,1210 @@
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { Zap, Hand, CheckCircle2, Heart, Activity, RotateCcw, Eye, Home, Compass, Smartphone, Bus } from 'lucide-react';
+import { AvatarConfig } from '../types/avatar';
+import { CivicAxes, DecisionRecord, MentalAxes, NigeriaZone } from '../types/game';
+import { getZoneProfile } from '../data/zones';
+import { animateAvatar, createAvatarMesh } from '../game3d/buildAvatar';
+import { loadRiggedGLB, LoadedGLBAvatar } from '../game3d/loadRiggedAvatar';
+import { buildNigerianWorld, WorldController, WorldHotspot } from '../game3d/buildWorld';
+import { buildOsmNeighborhood3D, RealLocationCoords, ZONE_REAL_COORDS } from '../game3d/osmTo3D';
+import { EncounterOutcome, WorldEncounterModal } from './WorldEncounterModal';
+import { sound } from '../utils/sound';
+
+interface World3DViewProps {
+  playerName: string;
+  zone: NigeriaZone;
+  realCoords: RealLocationCoords | null;
+  avatarConfig: AvatarConfig;
+  glbUrl: string | null;
+  naira: number;
+  peace: number;
+  mental: MentalAxes;
+  civic: CivicAxes;
+  completedIds: string[];
+  unreadCount: number;
+  onApplyAction: (
+    deltas: { naira?: number; peace?: number; hunger?: number },
+    m: Partial<MentalAxes>,
+    c: Partial<CivicAxes>,
+    rec?: DecisionRecord,
+    spotId?: string
+  ) => void;
+  onOpenPhone: (tab: 'home' | 'chat' | 'ballot') => void;
+  onOpenMap: () => void;
+  onBackToAvatar: () => void;
+  onCommitBallot: (choiceId: 'd6p-c1' | 'd6p-c2' | 'd6p-c3' | 'd6p-c4' | 'd6p-c5') => void;
+}
+
+export const World3DView: React.FC<World3DViewProps> = ({
+  playerName,
+  zone,
+  realCoords,
+  avatarConfig,
+  glbUrl,
+  naira,
+  peace,
+  mental,
+  civic,
+  completedIds,
+  unreadCount,
+  onApplyAction,
+  onOpenPhone,
+  onOpenMap,
+  onBackToAvatar,
+  onCommitBallot,
+}) => {
+  const mountRef = useRef<HTMLDivElement | null>(null);
+  const worldRef = useRef<WorldController | null>(null);
+
+  const keysRef = useRef<Record<string, boolean>>({});
+  const joyRef = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const joyBaseRef = useRef<HTMLDivElement | null>(null);
+  const modalOpenRef = useRef(false);
+  const completedIdsRef = useRef<string[]>([]);
+  const knockbackRef = useRef<{ vx: number; vz: number; cooldown: number; knockedDown: number }>({
+    vx: 0,
+    vz: 0,
+    cooldown: 0,
+    knockedDown: 0,
+  });
+
+  const [joyKnob, setJoyKnob] = useState({ x: 0, y: 0 });
+  const [playerMapPos, setPlayerMapPos] = useState({ x: 0, z: 6.2 });
+  const [hitFlash, setHitFlash] = useState(false);
+  const [lives, setLives] = useState(3);
+  const [gameOver, setGameOver] = useState(false);
+  const [osmBadge, setOsmBadge] = useState<string>('Loading OpenStreetMap neighborhood...');
+  const [camMode, setCamMode] = useState<'behind' | 'above' | 'eyes'>('behind');
+  const camModeRef = useRef<'behind' | 'above' | 'eyes'>('behind');
+  const [behaviorLog, setBehaviorLog] = useState<string[]>([
+    '👀 Tracking movement & choices...',
+  ]);
+  const [nepaBlackout, setNepaBlackout] = useState(false);
+  const [isNight, setIsNight] = useState(false);
+  const [activeHotspot, setActiveHotspot] = useState<WorldHotspot | null>(null);
+  const [nearbyBusIndex, setNearbyBusIndex] = useState<number | null>(null);
+  const [ridingBusIndex, setRidingBusIndex] = useState<number | null>(null);
+  const ridingBusRef = useRef<number | null>(null);
+  const [openEncounter, setOpenEncounter] = useState<WorldHotspot | null>(null);
+  const gameOverRef = useRef(false);
+
+  const pushBehavior = (entry: string) => {
+    setBehaviorLog((prev) => [entry, ...prev].slice(0, 4));
+  };
+
+  const [toast, setToast] = useState<string | null>(
+    'Walk to glowing landmarks with WASD / Thumbstick — hit ENTER or E!'
+  );
+
+  const zoneProfile = getZoneProfile(zone);
+
+  useEffect(() => {
+    modalOpenRef.current = Boolean(openEncounter) || gameOver;
+    gameOverRef.current = gameOver;
+  }, [openEncounter, gameOver]);
+
+  useEffect(() => {
+    completedIdsRef.current = completedIds;
+  }, [completedIds]);
+
+  useEffect(() => {
+    camModeRef.current = camMode;
+  }, [camMode]);
+
+  useEffect(() => {
+    ridingBusRef.current = ridingBusIndex;
+  }, [ridingBusIndex]);
+
+  useEffect(() => {
+    const t = setTimeout(() => setToast(null), 4200);
+    return () => clearTimeout(t);
+  }, []);
+
+  // Simultaneous Live Real-Life Nigeria Event Engine (Runs continuously regardless of where you are!)
+  useEffect(() => {
+    const liveEvents = [
+      {
+        msg: '🚨 POLICE CHECKPOINT ACTIVE ON EAST ROAD: Officers flagging down Danfos & Okadas ("Papers or settle!")',
+        effect: 'alert' as const,
+      },
+      {
+        msg: '⚡ NEPA JUST TOOK LIGHT ACROSS THE STREET! Generators roaring on everywhere!',
+        effect: 'nepa-off' as const,
+      },
+      {
+        msg: '⛽ FUEL SCARCITY SURGE: Queues stretching at the Filling Station — black market ₦1,400/L!',
+        effect: 'info' as const,
+      },
+      {
+        msg: '💡 UP NEPA!! Streetlights and shops power back on across the avenue!',
+        effect: 'nepa-on' as const,
+      },
+      {
+        msg: '📢 PROPAGANDA VAN CRUISING PAST: "Everything is fine! Vote continuity & ignore the noise!"',
+        effect: 'info' as const,
+      },
+      {
+        msg: '🗣️ AGBERO JUNCTION TAX: Area boys shouting "Owo mi da?! Pay your bus & Okada ticket!"',
+        effect: 'alert' as const,
+      },
+    ];
+    let idx = 0;
+    const interval = setInterval(() => {
+      if (modalOpenRef.current) return;
+      const ev = liveEvents[idx % liveEvents.length];
+      idx++;
+      setToast(ev.msg);
+      if (ev.effect === 'nepa-off') {
+        setNepaBlackout(true);
+        worldRef.current?.setNepaMode(true);
+        sound.playAlert();
+      } else if (ev.effect === 'nepa-on') {
+        setNepaBlackout(false);
+        worldRef.current?.setNepaMode(false);
+        sound.playMessage();
+      } else if (ev.effect === 'alert') {
+        sound.playAlert();
+      }
+      setTimeout(() => setToast(null), 4400);
+    }, 17000);
+    return () => clearInterval(interval);
+  }, []);
+
+  // Open encounter with E or Space key on desktop
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.code === 'KeyE' || e.code === 'Space') && activeHotspot && !openEncounter) {
+        e.preventDefault();
+        triggerEnterHotspot(activeHotspot);
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [activeHotspot, openEncounter]);
+
+  // Main 60fps Three.js 3D World Engine
+  useEffect(() => {
+    const mount = mountRef.current;
+    if (!mount) return;
+
+    const width = mount.clientWidth || window.innerWidth;
+    const height = mount.clientHeight || window.innerHeight;
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.PerspectiveCamera(52, width / height, 0.1, 140);
+    camera.position.set(0, 10, 15);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(width, height);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    mount.innerHTML = '';
+    mount.appendChild(renderer.domElement);
+
+    const world = buildNigerianWorld(scene, zone);
+    worldRef.current = world;
+
+    // Fetch & extrude REAL OpenStreetMap buildings, roads, markets, fuel stations & satellite tiles continuously as you travel Nigeria!
+    const activeCoords = realCoords ?? ZONE_REAL_COORDS[zone];
+    let osmCancelled = false;
+    let streamingInProgress = false;
+    const lastChunkCenter = { x: 0, z: 0 };
+    const streamedChunks: { cx: number; cz: number; group: THREE.Group }[] = [];
+
+    const streamChunkAt = (cx: number, cz: number) => {
+      if (streamingInProgress || osmCancelled) return;
+      streamingInProgress = true;
+      lastChunkCenter.x = cx;
+      lastChunkCenter.z = cz;
+
+      const scale = 0.28;
+      const chunkLat = activeCoords.lat - cz / (111320 * scale);
+      const chunkLng =
+        activeCoords.lng + cx / (111320 * Math.cos((activeCoords.lat * Math.PI) / 180) * scale);
+
+      setOsmBadge(
+        `📡 Streaming Nigeria (${chunkLat.toFixed(4)}°N, ${chunkLng.toFixed(4)}°E)...`
+      );
+
+      buildOsmNeighborhood3D(chunkLat, chunkLng, cx, cz).then((osm) => {
+        streamingInProgress = false;
+        if (osmCancelled) return;
+        if (osm) {
+          scene.add(osm.group);
+          world.colliders.push(...osm.colliders);
+          streamedChunks.push({ cx, cz, group: osm.group });
+          // Keep up to 3 active chunks (~2.5km corridor) for smooth 60 FPS on phones!
+          if (streamedChunks.length > 3) {
+            const oldest = streamedChunks.shift();
+            if (oldest) scene.remove(oldest.group);
+          }
+          const streetHint = osm.streetNames[0] ? ` • ${osm.streetNames[0]}` : '';
+          const poiParts = [
+            `${osm.buildingCount} buildings`,
+            osm.fuelCount > 0 ? `${osm.fuelCount} fuel` : null,
+            osm.marketCount > 0 ? `${osm.marketCount} markets` : null,
+          ]
+            .filter(Boolean)
+            .join(' • ');
+          setOsmBadge(
+            `📍 ${activeCoords.label}${streetHint} (${chunkLat.toFixed(4)}°N, ${chunkLng.toFixed(4)}°E • ${poiParts})`
+          );
+        } else {
+          setOsmBadge(
+            `📍 ${activeCoords.label} (${chunkLat.toFixed(4)}°N, ${chunkLng.toFixed(4)}°E • Live Open World)`
+          );
+        }
+      });
+    };
+
+    // Load initial real-world neighborhood at origin
+    streamChunkAt(0, 0);
+
+    const player = createAvatarMesh(avatarConfig);
+    // Spawn right outside your Apartment doorstep facing the live Nigerian street!
+    player.root.position.set(-12, 0, -8.5);
+    player.root.rotation.y = 0;
+    scene.add(player.root);
+
+    // Automatically upgrade player to realistic rigged .glb human if provided!
+    let riggedGlb: LoadedGLBAvatar | null = null;
+    let glbCancelled = false;
+    loadRiggedGLB(glbUrl ?? '/models/player.glb').then((loaded) => {
+      if (glbCancelled || !loaded) return;
+      loaded.root.position.copy(player.root.position);
+      loaded.root.rotation.copy(player.root.rotation);
+      scene.remove(player.root);
+      scene.add(loaded.root);
+      riggedGlb = loaded;
+    });
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      keysRef.current[e.code] = true;
+    };
+    const onKeyUp = (e: KeyboardEvent) => {
+      keysRef.current[e.code] = false;
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+
+    const onResize = () => {
+      if (!mount) return;
+      const w = mount.clientWidth;
+      const h = mount.clientHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    };
+    window.addEventListener('resize', onResize);
+
+    let rafId = 0;
+    const clock = new THREE.Clock();
+    let lastHotspotId: string | null = null;
+
+    const loop = () => {
+      rafId = requestAnimationFrame(loop);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const elapsed = clock.getElapsedTime();
+
+      let moveX = modalOpenRef.current ? 0 : joyRef.current.x;
+      let moveZ = modalOpenRef.current ? 0 : joyRef.current.y;
+
+      if (!modalOpenRef.current) {
+        if (keysRef.current['KeyA'] || keysRef.current['ArrowLeft']) moveX -= 1;
+        if (keysRef.current['KeyD'] || keysRef.current['ArrowRight']) moveX += 1;
+        if (keysRef.current['KeyW'] || keysRef.current['ArrowUp']) moveZ -= 1;
+        if (keysRef.current['KeyS'] || keysRef.current['ArrowDown']) moveZ += 1;
+      }
+
+      const len = Math.hypot(moveX, moveZ);
+      const sprinting = keysRef.current['ShiftLeft'] || keysRef.current['ShiftRight'];
+      const speed = sprinting ? 9.5 : 6.4;
+
+      const activeRoot = riggedGlb ? riggedGlb.root : player.root;
+      const activeBody = riggedGlb ? riggedGlb.bodyGroup : player.bodyGroup;
+
+      // IF RIDING / DRIVING A 3D VEHICLE (GTA-Style Steerable Okada / Rental Car OR Passenger Danfo/Keke!)
+      if (ridingBusRef.current !== null && world.vehicles[ridingBusRef.current]) {
+        const bus = world.vehicles[ridingBusRef.current];
+        if (bus.kind === 'okada' || bus.kind === 'car') {
+          // GTA-STYLE FREE-STEERING OKADA MOTORBIKE OR RENTAL SEDAN!
+          bus.isPlayerControlled = true;
+          activeRoot.visible = false;
+          if (len > 0.05) {
+            const nx = moveX / Math.max(1, len);
+            const nz = moveZ / Math.max(1, len);
+            const driveSpeed = bus.kind === 'car' ? 16.5 : 13.8;
+            bus.mesh.position.x = THREE.MathUtils.clamp(
+              bus.mesh.position.x + nx * driveSpeed * dt,
+              world.worldBounds.minX,
+              world.worldBounds.maxX
+            );
+            bus.mesh.position.z = THREE.MathUtils.clamp(
+              bus.mesh.position.z + nz * driveSpeed * dt,
+              world.worldBounds.minZ,
+              world.worldBounds.maxZ
+            );
+            // Okada local forward is +X, so atan2(-nz, nx) aligns nose to travel direction
+            const targetAngle = Math.atan2(-nz, nx);
+            let diff = targetAngle - bus.mesh.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            bus.mesh.rotation.y += diff * Math.min(1, dt * 11);
+          }
+
+          // Keep Okada outside solid building colliders
+          const bikeRad = 0.65;
+          for (const box of world.colliders) {
+            const minX = box.minX - bikeRad;
+            const maxX = box.maxX + bikeRad;
+            const minZ = box.minZ - bikeRad;
+            const maxZ = box.maxZ + bikeRad;
+            const bx = bus.mesh.position.x;
+            const bz = bus.mesh.position.z;
+            if (bx > minX && bx < maxX && bz > minZ && bz < maxZ) {
+              const pL = bx - minX;
+              const pR = maxX - bx;
+              const pT = bz - minZ;
+              const pB = maxZ - bz;
+              const m = Math.min(pL, pR, pT, pB);
+              if (m === pL) bus.mesh.position.x = minX;
+              else if (m === pR) bus.mesh.position.x = maxX;
+              else if (m === pT) bus.mesh.position.z = minZ;
+              else bus.mesh.position.z = maxZ;
+            }
+          }
+          // Prevent player-steered Okada from clipping into Danfos, Kekes, or Propaganda Van!
+          for (let j = 0; j < world.vehicles.length; j++) {
+            if (j === ridingBusRef.current) continue;
+            const other = world.vehicles[j];
+            const minSepX = bus.halfLen + other.halfLen + 0.35;
+            const minSepZ = bus.halfWid + other.halfWid + 0.35;
+            const dx = bus.mesh.position.x - other.mesh.position.x;
+            const dz = bus.mesh.position.z - other.mesh.position.z;
+            if (Math.abs(dx) < minSepX && Math.abs(dz) < minSepZ) {
+              const overlapX = minSepX - Math.abs(dx);
+              const overlapZ = minSepZ - Math.abs(dz);
+              if (overlapX < overlapZ) {
+                bus.mesh.position.x += dx >= 0 ? overlapX : -overlapX;
+              } else {
+                bus.mesh.position.z += dz >= 0 ? overlapZ : -overlapZ;
+              }
+            }
+          }
+          activeRoot.position.set(bus.mesh.position.x, 0, bus.mesh.position.z);
+        } else {
+          activeRoot.visible = false;
+          activeRoot.position.set(bus.mesh.position.x, 0, bus.mesh.position.z);
+        }
+        world.update(dt, elapsed, activeRoot.position.x, activeRoot.position.z);
+        if (riggedGlb) player.root.position.copy(activeRoot.position);
+      } else {
+        activeRoot.visible = true;
+
+        // Apply real accident knockdown & knockback physics!
+        if (knockbackRef.current.cooldown > 0) {
+          knockbackRef.current.cooldown = Math.max(0, knockbackRef.current.cooldown - dt);
+        }
+        if (knockbackRef.current.knockedDown > 0) {
+          knockbackRef.current.knockedDown = Math.max(0, knockbackRef.current.knockedDown - dt);
+          activeBody.rotation.x = THREE.MathUtils.lerp(
+            activeBody.rotation.x,
+            Math.PI / 2,
+            Math.min(1, dt * 12)
+          );
+          activeRoot.position.x = THREE.MathUtils.clamp(
+            activeRoot.position.x + knockbackRef.current.vx * dt,
+            world.worldBounds.minX,
+            world.worldBounds.maxX
+          );
+          activeRoot.position.z = THREE.MathUtils.clamp(
+            activeRoot.position.z + knockbackRef.current.vz * dt,
+            world.worldBounds.minZ,
+            world.worldBounds.maxZ
+          );
+          knockbackRef.current.vx *= 0.88;
+          knockbackRef.current.vz *= 0.88;
+        } else {
+          activeBody.rotation.x = THREE.MathUtils.lerp(
+            activeBody.rotation.x,
+            0,
+            Math.min(1, dt * 10)
+          );
+          if (Math.hypot(knockbackRef.current.vx, knockbackRef.current.vz) > 0.2) {
+            activeRoot.position.x = THREE.MathUtils.clamp(
+              activeRoot.position.x + knockbackRef.current.vx * dt,
+              world.worldBounds.minX,
+              world.worldBounds.maxX
+            );
+            activeRoot.position.z = THREE.MathUtils.clamp(
+              activeRoot.position.z + knockbackRef.current.vz * dt,
+              world.worldBounds.minZ,
+              world.worldBounds.maxZ
+            );
+            knockbackRef.current.vx *= 0.86;
+            knockbackRef.current.vz *= 0.86;
+          } else if (len > 0.05) {
+            const nx = moveX / Math.max(1, len);
+            const nz = moveZ / Math.max(1, len);
+            activeRoot.position.x = THREE.MathUtils.clamp(
+              activeRoot.position.x + nx * speed * dt,
+              world.worldBounds.minX,
+              world.worldBounds.maxX
+            );
+            activeRoot.position.z = THREE.MathUtils.clamp(
+              activeRoot.position.z + nz * speed * dt,
+              world.worldBounds.minZ,
+              world.worldBounds.maxZ
+            );
+
+            const targetAngle = Math.atan2(nx, nz);
+            let diff = targetAngle - activeRoot.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            activeRoot.rotation.y += diff * Math.min(1, dt * 12);
+          }
+        }
+
+        // Resolve solid city collisions
+        const playerRadius = 0.42;
+        for (const box of world.colliders) {
+          const minX = box.minX - playerRadius;
+          const maxX = box.maxX + playerRadius;
+          const minZ = box.minZ - playerRadius;
+          const maxZ = box.maxZ + playerRadius;
+          const px = activeRoot.position.x;
+          const pz = activeRoot.position.z;
+          if (px > minX && px < maxX && pz > minZ && pz < maxZ) {
+            const penLeft = px - minX;
+            const penRight = maxX - px;
+            const penTop = pz - minZ;
+            const penBottom = maxZ - pz;
+            const minPen = Math.min(penLeft, penRight, penTop, penBottom);
+            if (minPen === penLeft) activeRoot.position.x = minX;
+            else if (minPen === penRight) activeRoot.position.x = maxX;
+            else if (minPen === penTop) activeRoot.position.z = minZ;
+            else activeRoot.position.z = maxZ;
+          }
+        }
+
+        const isMovingNow = knockbackRef.current.knockedDown <= 0 && len > 0.05;
+        if (riggedGlb) {
+          riggedGlb.setMoving(isMovingNow);
+          riggedGlb.update(dt);
+        } else {
+          animateAvatar(player, isMovingNow ? 1 : 0, elapsed);
+        }
+        world.update(dt, elapsed, activeRoot.position.x, activeRoot.position.z);
+
+        if (riggedGlb) {
+          player.root.position.copy(activeRoot.position);
+        }
+
+        // Continuously stream next real Nigerian neighborhood (satellite + 3D buildings + roads) whenever you travel >78 units!
+        if (
+          !streamingInProgress &&
+          Math.hypot(
+            activeRoot.position.x - lastChunkCenter.x,
+            activeRoot.position.z - lastChunkCenter.z
+          ) > 78
+        ) {
+          streamChunkAt(activeRoot.position.x, activeRoot.position.z);
+        }
+
+        // Detect nearby Danfo/Keke you can BOARD from the sidewalk!
+        let boardableIdx: number | null = null;
+        for (let vi = 0; vi < world.vehicles.length; vi++) {
+          const v = world.vehicles[vi];
+          const d = Math.hypot(
+            player.root.position.x - v.mesh.position.x,
+            player.root.position.z - v.mesh.position.z
+          );
+          if (d < 5.2) {
+            boardableIdx = vi;
+            break;
+          }
+        }
+        if (Math.floor(elapsed * 8) !== Math.floor((elapsed - dt) * 8)) {
+          setNearbyBusIndex(boardableIdx);
+        }
+      }
+
+      // REAL ROAD ACCIDENT PHYSICS (Skipped while safely riding inside a bus!)
+      if (ridingBusRef.current === null && !modalOpenRef.current && knockbackRef.current.cooldown <= 0) {
+        for (const v of world.vehicles) {
+          const dx = Math.abs(player.root.position.x - v.mesh.position.x);
+          const dz = Math.abs(player.root.position.z - v.mesh.position.z);
+          if (dx < v.halfLen + 0.45 && dz < v.halfWid + 0.45) {
+            sound.playHorn();
+            v.stoppedTimer = 1.9; // Vehicle screeches to a halt!
+            const pushZ = player.root.position.z >= v.mesh.position.z ? 15 : -15;
+            knockbackRef.current = {
+              vx: v.direction * 11,
+              vz: pushZ,
+              cooldown: 2.2,
+              knockedDown: 1.35,
+            };
+            setHitFlash(true);
+            setTimeout(() => setHitFlash(false), 480);
+            onApplyAction(
+              { peace: -14, naira: -5000 },
+              { mentalResilience: -6 },
+              {}
+            );
+            pushBehavior('🚨 Hit in traffic (-1 ❤️ • Rushed crossing)');
+            setLives((prevLives) => {
+              const nextLives = Math.max(0, prevLives - 1);
+              if (nextLives === 0) {
+                setGameOver(true);
+              }
+              return nextLives;
+            });
+            setToast(`💥 ACCIDENT! "E DON JAM PERSON!!" (-1 ❤️) • ${v.shout}`);
+            setTimeout(() => setToast(null), 3200);
+            break;
+          }
+        }
+      }
+
+      // CITIZEN BUMP-INS (people scrambling for palliative, rushing buses & walking!)
+      if (!modalOpenRef.current && knockbackRef.current.cooldown <= 0) {
+        for (const p of world.pedestrians) {
+          const dist = Math.hypot(
+            player.root.position.x - p.avatar.root.position.x,
+            player.root.position.z - p.avatar.root.position.z
+          );
+          if (dist < 0.9) {
+            sound.playTap();
+            const angle = Math.atan2(
+              player.root.position.x - p.avatar.root.position.x,
+              player.root.position.z - p.avatar.root.position.z
+            );
+            knockbackRef.current = {
+              vx: Math.sin(angle) * 5.5,
+              vz: Math.cos(angle) * 5.5,
+              cooldown: 1.0,
+              knockedDown: 0,
+            };
+            setToast(p.bumpLine);
+            pushBehavior('🚶 Bumped crowd (High-energy movement)');
+            setTimeout(() => setToast(null), 2000);
+            break;
+          }
+        }
+      }
+
+      // Continuously stream next real Nigerian neighborhood while riding an Okada or Danfo too!
+      if (
+        !streamingInProgress &&
+        Math.hypot(
+          player.root.position.x - lastChunkCenter.x,
+          player.root.position.z - lastChunkCenter.z
+        ) > 78
+      ) {
+        streamChunkAt(player.root.position.x, player.root.position.z);
+      }
+
+      // Point 3D Golden Guide Arrow toward the nearest UNVISITED landmark!
+      const nextTarget =
+        world.hotspots.find((h) => !completedIdsRef.current.includes(h.id)) ??
+        world.hotspots[world.hotspots.length - 1];
+      world.guideArrow.position.set(player.root.position.x, 0.15, player.root.position.z);
+      world.guideArrow.rotation.y = Math.atan2(
+        nextTarget.x - player.root.position.x,
+        nextTarget.z - player.root.position.z
+      );
+
+      // Throttle minimap state update slightly
+      if (Math.floor(elapsed * 12) !== Math.floor((elapsed - dt) * 12)) {
+        setPlayerMapPos({ x: player.root.position.x, z: player.root.position.z });
+      }
+
+      // 3-Mode Vatar-Style Camera Switcher: Behind | Above (Aerial) | Eyes (First-Person)!
+      const mode = camModeRef.current;
+      if (mode === 'above') {
+        camera.position.x += (player.root.position.x - camera.position.x) * Math.min(1, dt * 6);
+        camera.position.y += (18.5 - camera.position.y) * Math.min(1, dt * 6);
+        camera.position.z += (player.root.position.z + 9.5 - camera.position.z) * Math.min(1, dt * 6);
+        camera.lookAt(player.root.position.x, 0.5, player.root.position.z - 1.0);
+      } else if (mode === 'eyes') {
+        const heading = activeRoot.rotation.y;
+        camera.position.set(
+          player.root.position.x + Math.sin(heading) * 0.35,
+          2.05,
+          player.root.position.z + Math.cos(heading) * 0.35
+        );
+        camera.lookAt(
+          player.root.position.x + Math.sin(heading) * 8,
+          1.7,
+          player.root.position.z + Math.cos(heading) * 8
+        );
+      } else {
+        const desiredCamX = player.root.position.x;
+        const desiredCamZ = player.root.position.z + 11.2;
+        camera.position.x += (desiredCamX - camera.position.x) * Math.min(1, dt * 6);
+        camera.position.y += (8.4 - camera.position.y) * Math.min(1, dt * 6);
+        camera.position.z += (desiredCamZ - camera.position.z) * Math.min(1, dt * 6);
+        camera.lookAt(player.root.position.x, 1.35, player.root.position.z - 1.5);
+      }
+
+      let found: WorldHotspot | null = null;
+      for (const h of world.hotspots) {
+        const dist = Math.hypot(player.root.position.x - h.x, player.root.position.z - h.z);
+        if (dist <= h.radius) {
+          found = h;
+          break;
+        }
+      }
+      if ((found?.id ?? null) !== lastHotspotId) {
+        lastHotspotId = found?.id ?? null;
+        setActiveHotspot(found);
+        if (found) sound.playMessage();
+      }
+
+      renderer.render(scene, camera);
+    };
+    loop();
+
+    return () => {
+      glbCancelled = true;
+      osmCancelled = true;
+      cancelAnimationFrame(rafId);
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('resize', onResize);
+      renderer.dispose();
+    };
+  }, [avatarConfig, zone, glbUrl, realCoords]);
+
+  const triggerEnterHotspot = (spot: WorldHotspot) => {
+    sound.playTap();
+    if (spot.id === 'apartment' && !nepaBlackout) {
+      setNepaBlackout(true);
+      worldRef.current?.setNepaMode(true);
+      sound.playAlert();
+    }
+    setOpenEncounter(spot);
+  };
+
+  const handleEncounterComplete = (outcome: EncounterOutcome) => {
+    onApplyAction(
+      {
+        peace: outcome.impact.visible.energy ?? 0,
+        naira: (outcome.impact.visible.naira ?? 0) * 500,
+      },
+      outcome.impact.mental,
+      outcome.impact.civic,
+      {
+        scenarioId: outcome.scenarioId,
+        choiceId: outcome.choiceId,
+        choiceLabel: outcome.choiceLabel,
+        durationMs: 4200,
+        tag: outcome.tag,
+      },
+      outcome.hotspotId
+    );
+    pushBehavior(`✅ ${outcome.hotspotId.toUpperCase()}: ${outcome.tag ?? 'recorded'}`);
+    setOpenEncounter(null);
+    setToast(outcome.toast);
+    setTimeout(() => setToast(null), 2800);
+
+    if (outcome.finishGame) {
+      setTimeout(() => {
+        onCommitBallot(
+          outcome.choiceId as 'd6p-c1' | 'd6p-c2' | 'd6p-c3' | 'd6p-c4' | 'd6p-c5'
+        );
+      }, 450);
+    }
+  };
+
+  const toggleNepa = () => {
+    const next = !nepaBlackout;
+    setNepaBlackout(next);
+    worldRef.current?.setNepaMode(next);
+    if (next) {
+      sound.playAlert();
+      setToast(
+        isNight
+          ? '⚡ NEPA TOOK LIGHT AT NIGHT! Streetlamps out — generators roaring!'
+          : '⚡ DAYTIME NEPA OFF! Sun is still out, but shops & generators just kicked on!'
+      );
+    } else {
+      sound.playMessage();
+      setToast('💡 UP NEPA!! Grid power restored across the street!');
+    }
+    setTimeout(() => setToast(null), 2400);
+  };
+
+  const toggleDayNight = () => {
+    const next = !isNight;
+    setIsNight(next);
+    worldRef.current?.setNightMode(next);
+    sound.playTap();
+    setToast(next ? '🌙 Nightfall in Nigeria — streetlamps & headlights active!' : '☀️ Morning sunlight across Nigeria!');
+    setTimeout(() => setToast(null), 2200);
+  };
+
+  const updateJoystick = (clientX: number, clientY: number) => {
+    const base = joyBaseRef.current;
+    if (!base) return;
+    const rect = base.getBoundingClientRect();
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const maxR = 38;
+    let dx = clientX - cx;
+    let dy = clientY - cy;
+    const dist = Math.hypot(dx, dy);
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
+    }
+    setJoyKnob({ x: dx, y: dy });
+    joyRef.current = { x: dx / maxR, y: dy / maxR };
+  };
+
+  const resetJoystick = () => {
+    setJoyKnob({ x: 0, y: 0 });
+    joyRef.current = { x: 0, y: 0 };
+  };
+
+  return (
+    <div
+      className={`relative w-screen h-[100dvh] overflow-hidden bg-[#050807] select-none ${
+        hitFlash ? 'animate-shake' : ''
+      }`}
+    >
+      <div ref={mountRef} className="w-full h-full" />
+
+      {/* Red Impact Flash when hit by a Danfo / Keke */}
+      {hitFlash && (
+        <div className="pointer-events-none fixed inset-0 z-40 bg-rose-500/30 border-4 border-rose-500" />
+      )}
+
+      {/* Live Player-Centered Open-World Radar Mini-Map (GTA / Lagos Life style!) */}
+      <div className="absolute top-[74px] right-3 z-20 w-28 h-24 rounded-2xl bg-black/75 backdrop-blur-md border border-white/20 overflow-hidden pointer-events-none">
+        {/* 8 Landmarks plotted relative to live player position */}
+        {[
+          { id: 'apartment', x: -12, z: -9.2, color: '#38BDF8' },
+          { id: 'gist-square', x: 0, z: -7.6, color: '#A78BFA' },
+          { id: 'palliative', x: 13, z: -9.0, color: '#FACC15' },
+          { id: 'bus-park', x: -12, z: 9.2, color: '#F59E0B' },
+          { id: 'polling-unit', x: 13, z: 9.0, color: '#10B981' },
+          { id: 'police-checkpoint', x: 24, z: 0, color: '#EF4444' },
+          { id: 'plaza-tower', x: 24, z: -10.4, color: '#0EA5E9' },
+          { id: 'airport-terminal', x: -28, z: 12.6, color: '#22D3EE' },
+        ].map((pt) => {
+          const leftPct = Math.max(8, Math.min(92, 50 + (pt.x - playerMapPos.x) * 1.4));
+          const topPct = Math.max(10, Math.min(90, 50 + (pt.z - playerMapPos.z) * 1.4));
+          const done = completedIds.includes(pt.id);
+          return (
+            <span
+              key={pt.id}
+              style={{
+                left: `${leftPct}%`,
+                top: `${topPct}%`,
+                backgroundColor: done ? '#34D399' : pt.color,
+              }}
+              className={`absolute -translate-x-1/2 -translate-y-1/2 w-2.5 h-2.5 rounded-full border border-black ${
+                done ? 'opacity-45' : 'animate-pulse'
+              }`}
+            />
+          );
+        })}
+        {/* Centered Player Dot */}
+        <span className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 w-3 h-3 rounded-full bg-white border-2 border-[#FACC15] shadow-[0_0_8px_#fff]" />
+        <span className="absolute bottom-1 left-1.5 font-mono-hud text-[8px] font-bold text-zinc-400">
+          RADAR
+        </span>
+      </div>
+
+      {/* Top Floating 3D Game HUD */}
+      <header className="absolute top-3 inset-x-3 z-20 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
+        <div className="pointer-events-auto flex items-center gap-2.5 px-3 py-2 rounded-2xl bg-black/75 backdrop-blur-md border border-white/15">
+          <div>
+            <p className="font-display text-xs font-extrabold text-white leading-none">
+              {playerName} <span className="text-emerald-400 font-mono-hud text-[10px]">({zoneProfile.shortLabel})</span>
+            </p>
+            <div className="flex items-center gap-2 mt-1 font-mono-hud text-[10px] font-bold">
+              <span className="flex items-center gap-0.5 mr-1">
+                {[0, 1, 2].map((i) => (
+                  <Heart
+                    key={i}
+                    className={`w-3.5 h-3.5 ${
+                      i < lives ? 'text-rose-500 fill-rose-500' : 'text-zinc-600'
+                    }`}
+                  />
+                ))}
+              </span>
+              <span className="text-emerald-300">🔋 {peace}%</span>
+              <span className="text-[#FACC15]">₦{naira.toLocaleString()}</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="pointer-events-auto flex items-center gap-1.5">
+          <div className="px-2.5 py-2 rounded-2xl bg-black/75 backdrop-blur-md border border-emerald-400/30 font-mono-hud text-[10px] font-extrabold text-emerald-300 flex items-center gap-1">
+            <CheckCircle2 className="w-3.5 h-3.5" />
+            <span>{completedIds.length}/5</span>
+          </div>
+
+          <button
+            type="button"
+            onClick={toggleDayNight}
+            className="flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/15 font-mono-hud text-[10px] font-bold text-amber-200 uppercase cursor-pointer"
+            title="Switch Day / Night"
+          >
+            <span>{isNight ? '🌙 Night' : '☀️ Day'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={toggleNepa}
+            className={`flex items-center gap-1 px-2.5 py-2 rounded-2xl font-mono-hud text-[10px] font-extrabold uppercase border transition cursor-pointer ${
+              nepaBlackout
+                ? 'bg-[#FACC15] text-zinc-950 border-white'
+                : 'bg-black/75 text-[#FACC15] border-[#FACC15]/40'
+            }`}
+          >
+            <Zap className="w-3.5 h-3.5" />
+            <span>{nepaBlackout ? 'UP NEPA' : 'NEPA'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sound.playTap();
+              setCamMode((m) => (m === 'behind' ? 'above' : m === 'above' ? 'eyes' : 'behind'));
+            }}
+            className="flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/15 font-mono-hud text-[10px] font-bold text-sky-300 uppercase cursor-pointer"
+            title="Switch Camera Perspective"
+          >
+            <Eye className="w-3.5 h-3.5" />
+            <span>{camMode}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sound.playTap();
+              onOpenMap();
+            }}
+            className="flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-black/75 hover:bg-black/90 backdrop-blur-md border border-white/15 font-mono-hud text-[10px] font-bold text-emerald-300 uppercase cursor-pointer"
+            title="Open Nigeria Map"
+          >
+            <Compass className="w-3.5 h-3.5" />
+            <span>Map</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sound.playTap();
+              onOpenPhone('home');
+            }}
+            className="relative flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-[#FACC15] text-zinc-950 font-mono-hud text-[10px] font-extrabold uppercase cursor-pointer"
+            title="Open Phone"
+          >
+            <Smartphone className="w-3.5 h-3.5" />
+            {unreadCount > 0 && (
+              <span className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-rose-500 text-white text-[9px] flex items-center justify-center">
+                {unreadCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              sound.playTap();
+              onBackToAvatar();
+            }}
+            className="flex items-center gap-1 px-2.5 py-2 rounded-2xl bg-emerald-500/25 hover:bg-emerald-500/40 backdrop-blur-md border border-emerald-400/50 font-mono-hud text-[10px] font-extrabold text-emerald-200 uppercase cursor-pointer"
+            title="Go Inside Apartment"
+          >
+            <Home className="w-3.5 h-3.5" />
+            <span>Inside</span>
+          </button>
+        </div>
+      </header>
+
+      {/* Clear Live Election & Mindset Mission Objective Pill (Zero Overlap on Mobile!) */}
+      <div className="absolute top-[118px] left-3 right-32 z-20 pointer-events-none hidden sm:block">
+        <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-2xl bg-black/75 backdrop-blur-md border border-[#FACC15]/40">
+          <span className="font-mono-hud text-[9.5px] font-extrabold text-[#FACC15]">
+            {completedIds.length < 4
+              ? `🎯 FOLLOW GOLD ARROW (${completedIds.length}/4 SPOTS) → THEN 🗳️ POLLING UNIT`
+              : '🗳️ WALK TO POLLING UNIT 014 TO UNLOCK YOUR MIRROR!'}
+          </span>
+        </div>
+      </div>
+
+      {/* Live Behavioral Analysis Sidebar (Silently Tracking Choices & Movement!) */}
+      <aside className="absolute left-3 top-[74px] sm:top-[158px] z-20 w-44 sm:w-52 rounded-2xl bg-black/70 backdrop-blur-md border border-emerald-400/30 p-2.5 space-y-1.5 pointer-events-none">
+        <div className="flex items-center justify-between">
+          <span className="font-mono-hud text-[9px] font-extrabold uppercase tracking-wider text-emerald-300 flex items-center gap-1">
+            <Activity className="w-3 h-3 animate-pulse" /> LIVE MIRROR LOG
+          </span>
+          <span className="font-mono-hud text-[8.5px] text-zinc-400">
+            SIG {mental.signalClarity}%
+          </span>
+        </div>
+        <div className="grid grid-cols-2 gap-1 font-mono-hud text-[8.5px]">
+          <div className="bg-white/5 rounded px-1.5 py-0.5 text-zinc-300">
+            Calm: <strong className="text-emerald-300">{mental.mentalResilience}</strong>
+          </div>
+          <div className="bg-white/5 rounded px-1.5 py-0.5 text-zinc-300">
+            Civic: <strong className="text-[#FACC15]">{civic.civicGrit}</strong>
+          </div>
+        </div>
+        <div className="space-y-1 border-t border-white/10 pt-1">
+          {behaviorLog.slice(0, 2).map((line, i) => (
+            <p
+              key={i}
+              className={`text-[9.5px] leading-snug truncate ${
+                i === 0 ? 'text-white font-semibold' : 'text-zinc-400'
+              }`}
+            >
+              {line}
+            </p>
+          ))}
+        </div>
+      </aside>
+
+      {/* Center Toast */}
+      {toast && (
+        <div className="absolute top-[118px] inset-x-4 z-30 flex justify-center pointer-events-none">
+          <div className="animate-pop-in px-4 py-2 rounded-2xl bg-black/85 border border-[#FACC15]/60 text-xs font-bold text-[#FACC15] shadow-2xl text-center">
+            {toast}
+          </div>
+        </div>
+      )}
+
+      {/* Proximity Landmark Card */}
+      {activeHotspot && !openEncounter && (
+        <div className="absolute bottom-36 inset-x-4 z-30 flex justify-center pointer-events-none">
+          <div className="animate-pop-in max-w-sm w-full rounded-2xl bg-black/85 backdrop-blur-md border-2 border-emerald-400/70 p-3 text-center shadow-2xl">
+            <p className="font-mono-hud text-[10px] font-extrabold uppercase tracking-widest text-[#FACC15]">
+              {activeHotspot.emoji}{' '}
+              {completedIds.includes(activeHotspot.id) ? 'VISITED • REPLAY?' : 'TAP ENTER (OR PRESS E)'}
+            </p>
+            <h3 className="font-display text-base font-extrabold text-white">
+              {activeHotspot.label}
+            </h3>
+          </div>
+        </div>
+      )}
+
+      {/* OpenStreetMap Live Real-Neighborhood Attribution Pill */}
+      <div className="absolute bottom-1.5 inset-x-0 z-20 flex justify-center pointer-events-none">
+        <span className="px-2.5 py-0.5 rounded-full bg-black/70 border border-white/10 font-mono-hud text-[8.5px] text-zinc-300">
+          {osmBadge}
+        </span>
+      </div>
+
+      {/* BOARD OKADA / DANFO / KEKE OR DROP-OFF ACTION PILL */}
+      {(ridingBusIndex !== null || nearbyBusIndex !== null) && !openEncounter && (() => {
+        const activeVehicle =
+          ridingBusIndex !== null
+            ? worldRef.current?.vehicles[ridingBusIndex]
+            : nearbyBusIndex !== null
+            ? worldRef.current?.vehicles[nearbyBusIndex]
+            : null;
+        const isOkada = activeVehicle?.kind === 'okada';
+        const isKeke = activeVehicle?.kind === 'keke';
+        const isCar = activeVehicle?.kind === 'car';
+        const fare = isCar ? 8000 : isOkada || isKeke ? 300 : 500;
+
+        return (
+          <div className="absolute bottom-36 right-4 z-30">
+            {ridingBusIndex !== null ? (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playHorn();
+                  const bus = worldRef.current?.vehicles[ridingBusIndex];
+                  if (bus) {
+                    bus.isPlayerControlled = false;
+                    // Return Okada gently to road direction when hopping off
+                    if (bus.kind === 'okada') {
+                      bus.mesh.rotation.y = bus.direction === 1 ? 0 : Math.PI;
+                    }
+                    const safeZ = bus.mesh.position.z >= 0 ? 5.3 : -5.3;
+                    knockbackRef.current = { vx: 0, vz: safeZ > 0 ? 6 : -6, cooldown: 1.4, knockedDown: 0 };
+                  }
+                  setRidingBusIndex(null);
+                  setToast(
+                    isCar
+                      ? '🚗 Parked your Rental Car cleanly!'
+                      : isOkada
+                      ? '🏍️ Hopped off the Okada! Watch out for oncoming traffic!'
+                      : '🚪 "O WA O!!" You hopped off onto the sidewalk!'
+                  );
+                  pushBehavior(
+                    isCar
+                      ? '🚗 Parked Rental Car'
+                      : isOkada
+                      ? '🏍️ Rode Okada across town'
+                      : '🚌 Rode Danfo & dropped off cleanly'
+                  );
+                  setTimeout(() => setToast(null), 2400);
+                }}
+                className="animate-pop-in flex items-center gap-2 px-4 py-3 rounded-2xl bg-rose-500 hover:bg-rose-400 text-white font-display font-extrabold text-xs uppercase shadow-2xl border-2 border-white cursor-pointer"
+              >
+                <Bus className="w-4 h-4" />
+                <span>{isCar ? 'Park & Exit Car' : isOkada ? 'Hop Off Okada' : '“O WA O!!” Drop Off'}</span>
+              </button>
+            ) : (
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playHorn();
+                  onApplyAction({ naira: -fare, peace: isCar ? 8 : 0 }, {}, {});
+                  setRidingBusIndex(nearbyBusIndex);
+                  setToast(
+                    isCar
+                      ? '🚗 Rented Silver Sedan (-₦8,000)! AC on (+8 Peace) — drive anywhere across Nigeria!'
+                      : isOkada
+                      ? '🏍️ On Okada (-₦300)! Use WASD / Joystick to steer anywhere (GTA mode)!'
+                      : isKeke
+                      ? '🛺 Boarded Keke Napep (-₦300)!'
+                      : '🚌 Boarded Danfo (-₦500)! Conductor: "Hold your change o!!"'
+                  );
+                  pushBehavior(
+                    isCar
+                      ? '🚗 Rented AC Sedan (-₦8,000 • Peace +8)'
+                      : isOkada
+                      ? '🏍️ Boarded steerable Okada (-₦300)'
+                      : isKeke
+                      ? '🛺 Boarded Keke Napep (-₦300)'
+                      : '🚌 Boarded moving Danfo (-₦500)'
+                  );
+                  setTimeout(() => setToast(null), 2800);
+                }}
+                className="animate-pop-in flex items-center gap-2 px-4 py-3 rounded-2xl bg-[#FACC15] hover:bg-yellow-300 text-zinc-950 font-display font-extrabold text-xs uppercase shadow-2xl border-2 border-white cursor-pointer"
+              >
+                <Bus className="w-4 h-4" />
+                <span>
+                  {isCar
+                    ? '🚗 Rent Car (-₦8,000)'
+                    : isOkada
+                    ? '🏍️ Ride Okada (-₦300)'
+                    : isKeke
+                    ? '🛺 Board Keke (-₦300)'
+                    : '🚌 Board Danfo (-₦500)'}
+                </span>
+              </button>
+            )}
+          </div>
+        );
+      })()}
+
+      {/* Bottom Controls */}
+      <div className="absolute bottom-6 inset-x-5 z-30 flex items-end justify-between pointer-events-none">
+        <div
+          ref={joyBaseRef}
+          onPointerDown={(e) => {
+            (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+            updateJoystick(e.clientX, e.clientY);
+          }}
+          onPointerMove={(e) => {
+            if (e.buttons > 0 || e.pressure > 0) updateJoystick(e.clientX, e.clientY);
+          }}
+          onPointerUp={resetJoystick}
+          onPointerCancel={resetJoystick}
+          className="pointer-events-auto relative w-28 h-28 rounded-full bg-black/55 backdrop-blur-md border-2 border-white/25 flex items-center justify-center touch-none cursor-grab active:cursor-grabbing"
+        >
+          <div
+            style={{ transform: `translate(${joyKnob.x}px, ${joyKnob.y}px)` }}
+            className="w-12 h-12 rounded-full bg-[#FACC15] border-2 border-white shadow-[0_0_20px_rgba(250,204,21,0.5)]"
+          />
+          <span className="absolute -bottom-5 font-mono-hud text-[9px] text-zinc-400 uppercase">
+            MOVE / WASD
+          </span>
+        </div>
+
+        <button
+          type="button"
+          disabled={!activeHotspot}
+          onClick={() => {
+            if (activeHotspot) triggerEnterHotspot(activeHotspot);
+          }}
+          className={`pointer-events-auto w-24 h-24 rounded-full font-display font-extrabold text-xs uppercase flex flex-col items-center justify-center gap-1 border-2 transition-all cursor-pointer ${
+            activeHotspot
+              ? 'bg-emerald-400 text-zinc-950 border-white shadow-[0_0_30px_rgba(16,185,129,0.75)] scale-105 active:scale-95'
+              : 'bg-black/55 text-zinc-500 border-white/15 cursor-not-allowed'
+          }`}
+        >
+          <Hand className="w-6 h-6" />
+          <span>{activeHotspot ? 'ENTER' : 'WALK'}</span>
+        </button>
+      </div>
+
+      {/* Game Over Screen (Lost all 3 Lifelines in Traffic!) */}
+      {gameOver && (
+        <div className="fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-5 animate-pop-in">
+          <div className="max-w-sm w-full rounded-3xl bg-[#140D0E] border-2 border-rose-500/70 p-6 text-center space-y-4 shadow-2xl">
+            <span className="text-5xl block">🚑</span>
+            <p className="font-mono-hud text-[10px] font-extrabold uppercase tracking-widest text-rose-400">
+              0/3 LIFELINES LEFT • ROAD ACCIDENT
+            </p>
+            <h2 className="font-display text-2xl font-extrabold text-white">
+              E Choke! Rushed to General Hospital
+            </h2>
+            <p className="text-xs text-zinc-300 leading-relaxed">
+              You took 3 direct hits from Lagos/Naija traffic. Look left &amp; right before crossing
+              the expressway—your Mirror run resets!
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                sound.playTap();
+                onBackToAvatar();
+              }}
+              className="w-full flex items-center justify-center gap-2 py-3.5 rounded-2xl bg-[#FACC15] hover:bg-yellow-300 text-zinc-950 font-display font-extrabold text-sm uppercase tracking-wider shadow-[0_4px_0_#A16207] cursor-pointer"
+            >
+              <RotateCcw className="w-4 h-4" />
+              <span>Restart Run</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Interactive 3D Landmark Encounter Overlay */}
+      {openEncounter && (
+        <WorldEncounterModal
+          hotspot={openEncounter}
+          zoneLabel={zoneProfile.shortLabel}
+          onComplete={handleEncounterComplete}
+          onClose={() => setOpenEncounter(null)}
+          onInterstateTravel={() => {
+            if (naira >= 12000) {
+              onApplyAction({ naira: -12000 }, { agency: 4 }, { civicGrit: 3 });
+              pushBehavior('🚌 Boarded Interstate Bus (-₦12,000)');
+              setToast('🚌 Interstate Bus ready! Pick your destination state on the map.');
+            } else {
+              pushBehavior('🚌 Checking Interstate Bus routes');
+              setToast('🚌 Pick any Nigerian state or city on the map to travel!');
+            }
+            setTimeout(() => setToast(null), 2600);
+            setOpenEncounter(null);
+            onOpenMap();
+          }}
+          onFlightTravel={() => {
+            pushBehavior('✈️ Boarding Domestic Flight across Nigeria');
+            setToast('✈️ Pick any Nigerian Airport on the map to fly there!');
+            setTimeout(() => setToast(null), 2600);
+            setOpenEncounter(null);
+            onOpenMap();
+          }}
+          onStepInsideApartment={() => {
+            setOpenEncounter(null);
+            onBackToAvatar();
+          }}
+        />
+      )}
+    </div>
+  );
+};
