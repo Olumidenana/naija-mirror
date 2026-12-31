@@ -980,18 +980,7 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     scene.add(shop);
   });
 
-  // Parked Sculpted Yellow Taxis & Sedans lining the curbs (tires cleanly grounded at y=0.03!)
-  const parkedCars: [number, number, string][] = [
-    [-7.5, 3.6, '#FACC15'], [-18.5, 3.6, '#475569'], [7.8, -3.6, '#FACC15'],
-    [18.2, -3.6, '#7C3AED'], [24.5, 3.6, '#FACC15'], [-24.5, -3.6, '#DC2626'],
-  ];
-  parkedCars.forEach(([cx, cz, col]) => {
-    const car = makeRentalCar(col);
-    car.scale.set(0.84, 0.84, 0.84);
-    car.position.set(cx, 0.03, cz);
-    if (cz < 0) car.rotation.y = Math.PI;
-    scene.add(car);
-  });
+  // (Static parked curb cars removed — replaced below with live moving oncoming sedans & taxis streaming wherever you are!)
 
   // Horizon Landmark (adapts to the player's chosen Nigerian Zone!)
   if (zone === 'nc') {
@@ -1426,10 +1415,15 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
   propVan.position.set(-42, 0, 2.0);
   scene.add(propVan);
 
-  // Parked Rentable Silver Sedan (tires resting cleanly on top of ground at y=0.03!)
-  const rentalCar = makeRentalCar();
-  rentalCar.position.set(-6.5, 0.03, -6.4);
+  // 2 Live Moving Oncoming Sculpted Sedans (Silver Bolt Sedan & Yellow Lagos Taxi — flag down & drive anywhere!)
+  const rentalCar = makeRentalCar('#E2E8F0');
+  rentalCar.position.set(14, 0.035, 2.0);
   scene.add(rentalCar);
+
+  const taxiCar = makeRentalCar('#FACC15');
+  taxiCar.position.set(-28, 0.035, -2.0);
+  taxiCar.rotation.y = Math.PI;
+  scene.add(taxiCar);
 
   const vehicles: MovingVehicle[] = [
     { mesh: d1, kind: 'danfo', speed: 7.8, direction: 1, halfLen: 2.05, halfWid: 1.05, shout: shoutA, stoppedTimer: 0 },
@@ -1439,7 +1433,8 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     { mesh: ok1, kind: 'okada', speed: 9.2, direction: 1, halfLen: 0.95, halfWid: 0.48, shout: '🏍️ OKADA: "Oga enter bike! Fast fast!"', stoppedTimer: 0 },
     { mesh: ok2, kind: 'okada', speed: 9.6, direction: -1, halfLen: 0.95, halfWid: 0.48, shout: '🏍️ OKADA: "Where you dey go? Climb!"', stoppedTimer: 0 },
     { mesh: propVan, kind: 'propaganda', speed: 5.2, direction: 1, halfLen: 2.1, halfWid: 1.05, shout: '📢 CAMPAIGN VAN: "VOTE FOR PROGRESS!! EVERYTHING IS FINE!!"', stoppedTimer: 0 },
-    { mesh: rentalCar, kind: 'car', speed: 0, direction: 1, halfLen: 1.85, halfWid: 0.92, shout: '🚗 RENTAL CAR: "AC chilling! Ready to cruise Nigeria!"', stoppedTimer: 0 },
+    { mesh: rentalCar, kind: 'car', speed: 8.4, direction: 1, halfLen: 1.85, halfWid: 0.92, shout: '🚗 BOLT SEDAN: "AC chilling! Tap to hire & drive!"', stoppedTimer: 0 },
+    { mesh: taxiCar, kind: 'car', speed: 8.8, direction: -1, halfLen: 1.85, halfWid: 0.92, shout: '🚕 TAXI: "Oga enter drop! Where you dey go?"', stoppedTimer: 0 },
   ];
 
   // Living Citizens (12+ active people: Sidewalk Walkers, Fuel Queue, Bus Rushers, Palliative Scramblers!)
@@ -1680,7 +1675,7 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
 
     // Real lane-following traffic physics: vehicles brake behind slower/stopped vehicles AND stream with the player!
     vehicles.forEach((v, idx) => {
-      if (v.isPlayerControlled || v.kind === 'car') return; // GTA mode: player drives Okada or parked Rental Car!
+      if (v.isPlayerControlled) return; // GTA mode: player is driving this Okada or hired Sedan!
       if (v.stoppedTimer > 0) {
         v.stoppedTimer = Math.max(0, v.stoppedTimer - dt);
         return;
@@ -1906,13 +1901,6 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
       maxX: sx + 2.65,
       minZ: sz - 2.25,
       maxZ: sz + 2.25,
-    })),
-    // ALL 6 Parked Curb Cars (Zero walking or driving through parked cars!)
-    ...parkedCars.map(([cx, cz]) => ({
-      minX: cx - 1.55,
-      maxX: cx + 1.55,
-      minZ: cz - 0.78,
-      maxZ: cz + 0.78,
     })),
     // Pedestrian Overpass Bridge Support Pillars
     { minX: -26.2, maxX: -23.8, minZ: -6.3, maxZ: -5.3 },
