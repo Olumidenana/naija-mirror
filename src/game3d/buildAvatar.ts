@@ -368,22 +368,34 @@ export function createAvatarMesh(config: AvatarConfig): AnimatedAvatar {
   return { root, bodyGroup, leftArm, rightArm, leftLeg, rightLeg, head };
 }
 
-export function animateAvatar(avatar: AnimatedAvatar, moveSpeed: number, elapsed: number): void {
+export function animateAvatar(
+  avatar: AnimatedAvatar,
+  moveSpeed: number,
+  elapsed: number,
+  posture: 'walk' | 'sprint' | 'crouch' = 'walk'
+): void {
+  const isCrouch = posture === 'crouch';
+  const isSprint = posture === 'sprint';
+  const crouchDrop = isCrouch ? -0.32 : 0;
+  avatar.bodyGroup.scale.y = THREE.MathUtils.lerp(avatar.bodyGroup.scale.y, isCrouch ? 0.8 : 1.0, 0.25);
+
   if (moveSpeed > 0.02) {
-    const cycle = elapsed * 11;
-    const swing = Math.min(1, moveSpeed * 1.45) * 0.78;
+    const cycle = elapsed * (isSprint ? 16.5 : isCrouch ? 7.5 : 11);
+    const swing = Math.min(1, moveSpeed * (isSprint ? 1.75 : isCrouch ? 0.9 : 1.45)) * (isSprint ? 0.95 : 0.72);
     avatar.leftLeg.rotation.x = Math.sin(cycle) * swing;
     avatar.rightLeg.rotation.x = -Math.sin(cycle) * swing;
-    avatar.leftArm.rotation.x = -Math.sin(cycle) * swing * 0.85;
-    avatar.rightArm.rotation.x = Math.sin(cycle) * swing * 0.85;
-    avatar.bodyGroup.position.y = Math.abs(Math.sin(cycle)) * 0.08;
+    avatar.leftArm.rotation.x = -Math.sin(cycle) * swing * 0.9;
+    avatar.rightArm.rotation.x = Math.sin(cycle) * swing * 0.9;
+    avatar.bodyGroup.position.y = crouchDrop + Math.abs(Math.sin(cycle)) * (isSprint ? 0.12 : 0.07);
+    avatar.bodyGroup.rotation.x = isCrouch ? 0.26 : isSprint ? 0.14 : 0.03;
     avatar.head.rotation.y = Math.sin(cycle * 0.5) * 0.06;
   } else {
     avatar.leftLeg.rotation.x *= 0.82;
     avatar.rightLeg.rotation.x *= 0.82;
     avatar.leftArm.rotation.x *= 0.82;
     avatar.rightArm.rotation.x *= 0.82;
-    avatar.bodyGroup.position.y = Math.sin(elapsed * 2.8) * 0.025;
+    avatar.bodyGroup.position.y = crouchDrop + Math.sin(elapsed * 2.8) * 0.02;
+    avatar.bodyGroup.rotation.x = isCrouch ? 0.22 : 0;
     avatar.head.rotation.y = Math.sin(elapsed * 1.2) * 0.08;
   }
 }

@@ -412,44 +412,106 @@ function makePoliceCheckpoint(): {
   return { group: g, redSiren, blueSiren };
 }
 
-/** Rentable / GTA-Steerable Silver Nigerian Sedan (Bolt / Rental Car!) */
-function makeRentalCar(): THREE.Group {
+/** Sculpted Shapely 3D Sedan (Sloped hood, angled front/rear windshields, curved roof, grille, bumpers & alloy wheels!) */
+function makeRentalCar(bodyHex = '#E2E8F0'): THREE.Group {
   const g = new THREE.Group();
-  const silver = new THREE.MeshStandardMaterial({ color: '#E2E8F0', roughness: 0.28, metalness: 0.55 });
-  const glass = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.15, metalness: 0.7 });
+  const paint = new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.26, metalness: 0.55 });
+  const glass = new THREE.MeshStandardMaterial({ color: '#1E293B', roughness: 0.12, metalness: 0.75 });
   const black = new THREE.MeshStandardMaterial({ color: '#0F172A', roughness: 0.6 });
-  const hlMat = new THREE.MeshStandardMaterial({ color: '#FEF08A', emissive: '#FACC15', emissiveIntensity: 1.6 });
+  const chrome = new THREE.MeshStandardMaterial({ color: '#CBD5E1', roughness: 0.2, metalness: 0.8 });
+  const hlMat = new THREE.MeshStandardMaterial({ color: '#FEF08A', emissive: '#FACC15', emissiveIntensity: 1.7 });
+  const tlMat = new THREE.MeshStandardMaterial({ color: '#EF4444', emissive: '#DC2626', emissiveIntensity: 1.4 });
 
-  const body = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.65, 1.65), silver);
-  body.position.set(0, 0.62, 0);
-  body.castShadow = true;
-  g.add(body);
+  // Lower Aerodynamic Chassis Skirt
+  const chassis = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.44, 1.66), paint);
+  chassis.position.set(0, 0.48, 0);
+  chassis.castShadow = true;
+  g.add(chassis);
 
-  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.58, 1.48), glass);
-  cabin.position.set(-0.15, 1.2, 0);
+  // Sloped Sculpted Front Hood
+  const hood = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.28, 1.56), paint);
+  hood.position.set(1.18, 0.76, 0);
+  hood.rotation.z = -0.14;
+  hood.castShadow = true;
+  g.add(hood);
+
+  // Sculpted Rear Trunk Deck
+  const trunk = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.28, 1.56), paint);
+  trunk.position.set(-1.26, 0.78, 0);
+  trunk.rotation.z = 0.08;
+  trunk.castShadow = true;
+  g.add(trunk);
+
+  // Tapered Mid Cabin & Curved Roof Crown
+  const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.56, 1.46), paint);
+  cabin.position.set(-0.1, 1.06, 0);
   cabin.castShadow = true;
   g.add(cabin);
 
-  const roof = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.1, 1.42), silver);
-  roof.position.set(-0.15, 1.5, 0);
-  g.add(roof);
+  const roofCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.72, 1.46, 14), paint);
+  roofCrown.rotation.z = Math.PI / 2;
+  roofCrown.scale.set(0.22, 1, 1);
+  roofCrown.position.set(-0.1, 1.36, 0);
+  g.add(roofCrown);
 
-  [-0.55, 0.55].forEach((lz) => {
-    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.18, 0.3), hlMat);
-    hl.position.set(1.76, 0.66, lz);
-    g.add(hl);
+  // Angled Front Windshield & Rear Window
+  const frontGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.64, 1.36), glass);
+  frontGlass.position.set(0.74, 1.06, 0);
+  frontGlass.rotation.z = -0.56;
+  g.add(frontGlass);
+
+  const rearGlass = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.58, 1.34), glass);
+  rearGlass.position.set(-0.92, 1.06, 0);
+  rearGlass.rotation.z = 0.52;
+  g.add(rearGlass);
+
+  // Framed Side Windows & Side Mirrors
+  [-0.74, 0.74].forEach((sz) => {
+    const sw = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.36, 0.05), glass);
+    sw.position.set(-0.1, 1.08, sz);
+    g.add(sw);
+
+    const mirror = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.18), paint);
+    mirror.position.set(0.55, 0.92, sz > 0 ? sz + 0.1 : sz - 0.1);
+    g.add(mirror);
   });
 
-  const wGeo = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 14);
-  wGeo.rotateX(Math.PI / 2);
+  // Black Front Grille + Front/Rear Bumpers
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.22, 0.86), black);
+  grille.position.set(1.81, 0.54, 0);
+  g.add(grille);
+
+  const fBumper = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 1.72), black);
+  fBumper.position.set(1.82, 0.36, 0);
+  const rBumper = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 1.72), black);
+  rBumper.position.set(-1.82, 0.36, 0);
+  g.add(fBumper, rBumper);
+
+  // Headlights & Taillights
+  [-0.56, 0.56].forEach((lz) => {
+    const hl = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.32), hlMat);
+    hl.position.set(1.8, 0.64, lz);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.16, 0.34), tlMat);
+    tl.position.set(-1.8, 0.64, lz);
+    g.add(hl, tl);
+  });
+
+  // 4 Sculpted Tires + Silver Alloy Rims
+  const tireGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.24, 16);
+  tireGeo.rotateX(Math.PI / 2);
+  const rimGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.26, 12);
+  rimGeo.rotateX(Math.PI / 2);
   [
-    [-1.1, 0.34, 0.84], [1.1, 0.34, 0.84],
-    [-1.1, 0.34, -0.84], [1.1, 0.34, -0.84],
+    [-1.12, 0.35, 0.84], [1.14, 0.35, 0.84],
+    [-1.12, 0.35, -0.84], [1.14, 0.35, -0.84],
   ].forEach(([wx, wy, wz]) => {
-    const w = new THREE.Mesh(wGeo, black);
-    w.position.set(wx, wy, wz);
-    g.add(w);
+    const tire = new THREE.Mesh(tireGeo, black);
+    tire.position.set(wx, wy, wz);
+    const rim = new THREE.Mesh(rimGeo, chrome);
+    rim.position.set(wx, wy, wz);
+    g.add(tire, rim);
   });
+
   return g;
 }
 
@@ -819,22 +881,16 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     scene.add(shop);
   });
 
-  // Parked Yellow Taxis & Sedans lining the curbs (classic Lagos street density!)
+  // Parked Sculpted Yellow Taxis & Sedans lining the curbs (zero boxy rectangles!)
   const parkedCars: [number, number, string][] = [
     [-7.5, 3.6, '#FACC15'], [-18.5, 3.6, '#475569'], [7.8, -3.6, '#FACC15'],
     [18.2, -3.6, '#7C3AED'], [24.5, 3.6, '#FACC15'], [-24.5, -3.6, '#DC2626'],
   ];
   parkedCars.forEach(([cx, cz, col]) => {
-    const car = new THREE.Group();
+    const car = makeRentalCar(col);
+    car.scale.set(0.84, 0.84, 0.84);
     car.position.set(cx, 0, cz);
-    const mat = new THREE.MeshStandardMaterial({ color: col, roughness: 0.45 });
-    const base = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.68, 1.4), mat);
-    base.position.y = 0.52;
-    base.castShadow = true;
-    const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.55, 1.26), mat);
-    cabin.position.set(-0.1, 1.1, 0);
-    cabin.castShadow = true;
-    car.add(base, cabin);
+    if (cz < 0) car.rotation.y = Math.PI;
     scene.add(car);
   });
 
@@ -1589,10 +1645,28 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
       }
     });
 
-    // Anti-ghosting NPC-to-NPC separation so citizens don't walk through each other!
+    // Anti-ghosting NPC-to-NPC separation AND solid building avoidance so pedestrians NEVER walk into walls!
     for (let i = 0; i < pedestrians.length; i++) {
+      const a = pedestrians[i].avatar.root.position;
+      for (const box of colliders) {
+        const minX = box.minX - 0.45;
+        const maxX = box.maxX + 0.45;
+        const minZ = box.minZ - 0.45;
+        const maxZ = box.maxZ + 0.45;
+        if (a.x > minX && a.x < maxX && a.z > minZ && a.z < maxZ) {
+          const pL = a.x - minX;
+          const pR = maxX - a.x;
+          const pT = a.z - minZ;
+          const pB = maxZ - a.z;
+          const m = Math.min(pL, pR, pT, pB);
+          if (m === pL) a.x = minX;
+          else if (m === pR) a.x = maxX;
+          else if (m === pT) a.z = minZ;
+          else a.z = maxZ;
+        }
+      }
+
       for (let j = i + 1; j < pedestrians.length; j++) {
-        const a = pedestrians[i].avatar.root.position;
         const b = pedestrians[j].avatar.root.position;
         const dx = b.x - a.x;
         const dz = b.z - a.z;
@@ -1650,6 +1724,23 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
       minZ: tz - 0.45,
       maxZ: tz + 0.45,
     })),
+    // ALL 10 Commercial Shopfront Buildings (Zero clipping into shops!)
+    ...shopCoords.map(([sx, sz]) => ({
+      minX: sx - 2.65,
+      maxX: sx + 2.65,
+      minZ: sz - 2.25,
+      maxZ: sz + 2.25,
+    })),
+    // ALL 6 Parked Curb Cars (Zero walking or driving through parked cars!)
+    ...parkedCars.map(([cx, cz]) => ({
+      minX: cx - 1.55,
+      maxX: cx + 1.55,
+      minZ: cz - 0.78,
+      maxZ: cz + 0.78,
+    })),
+    // Pedestrian Overpass Bridge Support Pillars
+    { minX: -26.2, maxX: -23.8, minZ: -6.3, maxZ: -5.3 },
+    { minX: -26.2, maxX: -23.8, minZ: 5.3, maxZ: 6.3 },
   ];
 
   return {

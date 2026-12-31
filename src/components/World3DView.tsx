@@ -77,6 +77,12 @@ export const World3DView: React.FC<World3DViewProps> = ({
   const [osmBadge, setOsmBadge] = useState<string>('Loading OpenStreetMap neighborhood...');
   const [camMode, setCamMode] = useState<'behind' | 'above' | 'eyes'>('behind');
   const camModeRef = useRef<'behind' | 'above' | 'eyes'>('behind');
+  const [sprintToggle, setSprintToggle] = useState(false);
+  const sprintToggleRef = useRef(false);
+  const [crouchToggle, setCrouchToggle] = useState(false);
+  const crouchToggleRef = useRef(false);
+  const jumpVelRef = useRef(0);
+  const jumpYRef = useRef(0);
   const [behaviorLog, setBehaviorLog] = useState<string[]>([
     '👀 Tracking movement & choices...',
   ]);
@@ -111,6 +117,32 @@ export const World3DView: React.FC<World3DViewProps> = ({
   useEffect(() => {
     camModeRef.current = camMode;
   }, [camMode]);
+
+  useEffect(() => {
+    sprintToggleRef.current = sprintToggle;
+  }, [sprintToggle]);
+
+  useEffect(() => {
+    crouchToggleRef.current = crouchToggle;
+  }, [crouchToggle]);
+
+  // C key toggles Crouch/Squat; Space jumps when not at a landmark!
+  useEffect(() => {
+    const onActionKey = (e: KeyboardEvent) => {
+      if (modalOpenRef.current) return;
+      if (e.code === 'KeyC') {
+        setCrouchToggle((c) => !c);
+        sound.playTap();
+      }
+      if (e.code === 'Space' && !activeHotspot && jumpYRef.current <= 0.01) {
+        e.preventDefault();
+        jumpVelRef.current = 7.4;
+        sound.playTap();
+      }
+    };
+    window.addEventListener('keydown', onActionKey);
+    return () => window.removeEventListener('keydown', onActionKey);
+  }, [activeHotspot]);
 
   useEffect(() => {
     ridingBusRef.current = ridingBusIndex;
@@ -326,8 +358,20 @@ export const World3DView: React.FC<World3DViewProps> = ({
       }
 
       const len = Math.hypot(moveX, moveZ);
-      const sprinting = keysRef.current['ShiftLeft'] || keysRef.current['ShiftRight'];
-      const speed = sprinting ? 9.5 : 6.4;
+      const isCrouching = crouchToggleRef.current;
+      const sprinting = !isCrouching && (sprintToggleRef.current || keysRef.current['ShiftLeft'] || keysRef.current['ShiftRight']);
+      const speed = isCrouching ? 3.2 : sprinting ? 10.4 : 6.4;
+      const posture: 'walk' | 'sprint' | 'crouch' = isCrouching ? 'crouch' : sprinting ? 'sprint' : 'walk';
+
+      // Vertical Jump + Gravity Physics (Real video-game jump!)
+      if (jumpYRef.current > 0 || jumpVelRef.current > 0) {
+        jumpYRef.current += jumpVelRef.current * dt;
+        jumpVelRef.current -= 22 * dt;
+        if (jumpYRef.current <= 0) {
+          jumpYRef.current = 0;
+          jumpVelRef.current = 0;
+        }
+      }
 
       const activeRoot = riggedGlb ? riggedGlb.root : player.root;
       const activeBody = riggedGlb ? riggedGlb.bodyGroup : player.bodyGroup;
@@ -497,11 +541,12 @@ export const World3DView: React.FC<World3DViewProps> = ({
         }
 
         const isMovingNow = knockbackRef.current.knockedDown <= 0 && len > 0.05;
+        activeRoot.position.y = jumpYRef.current;
         if (riggedGlb) {
           riggedGlb.setMoving(isMovingNow);
           riggedGlb.update(dt);
         } else {
-          animateAvatar(player, isMovingNow ? 1 : 0, elapsed);
+          animateAvatar(player, isMovingNow ? 1 : 0, elapsed, posture);
         }
         world.update(dt, elapsed, activeRoot.position.x, activeRoot.position.z);
 
@@ -1186,21 +1231,71 @@ export const World3DView: React.FC<World3DViewProps> = ({
           </span>
         </div>
 
-        <button
-          type="button"
-          disabled={!activeHotspot}
-          onClick={() => {
-            if (activeHotspot) triggerEnterHotspot(activeHotspot);
-          }}
-          className={`pointer-events-auto w-24 h-24 rounded-full font-display font-extrabold text-xs uppercase flex flex-col items-center justify-center gap-1 border-2 transition-all cursor-pointer ${
-            activeHotspot
-              ? 'bg-emerald-400 text-zinc-950 border-white shadow-[0_0_30px_rgba(16,185,129,0.75)] scale-105 active:scale-95'
-              : 'bg-black/55 text-zinc-500 border-white/15 cursor-not-allowed'
-          }`}
-        >
-          <Hand className="w-6 h-6" />
-          <span>{activeHotspot ? 'ENTER' : 'WALK'}</span>
-        </button>
+        <div className="pointer-events-auto flex flex-col items-end gap-2">
+          {/* GTA Video-Game Posture & Action Buttons: RUN / CROUCH / JUMP */}
+          {ridingBusIndex === null && (
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playTap();
+                  setCrouchToggle(false);
+                  setSprintToggle((s) => !s);
+                }}
+                className={`px-2.5 py-1.5 rounded-full font-mono-hud text-[9.5px] font-extrabold uppercase border cursor-pointer transition ${
+                  sprintToggle
+                    ? 'bg-[#FACC15] text-zinc-950 border-white shadow-lg'
+                    : 'bg-black/70 text-zinc-200 border-white/25'
+                }`}
+              >
+                {sprintToggle ? '🏃 RUN' : '🚶 WALK'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  sound.playTap();
+                  setSprintToggle(false);
+                  setCrouchToggle((c) => !c);
+                }}
+                className={`px-2.5 py-1.5 rounded-full font-mono-hud text-[9.5px] font-extrabold uppercase border cursor-pointer transition ${
+                  crouchToggle
+                    ? 'bg-sky-400 text-zinc-950 border-white shadow-lg'
+                    : 'bg-black/70 text-zinc-200 border-white/25'
+                }`}
+              >
+                🧎 SQUAT
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (jumpYRef.current <= 0.01) {
+                    jumpVelRef.current = 7.4;
+                    sound.playTap();
+                  }
+                }}
+                className="px-2.5 py-1.5 rounded-full bg-black/70 hover:bg-emerald-500/30 text-emerald-300 font-mono-hud text-[9.5px] font-extrabold uppercase border border-emerald-400/40 cursor-pointer"
+              >
+                ⬆️ JUMP
+              </button>
+            </div>
+          )}
+
+          <button
+            type="button"
+            disabled={!activeHotspot}
+            onClick={() => {
+              if (activeHotspot) triggerEnterHotspot(activeHotspot);
+            }}
+            className={`w-24 h-24 rounded-full font-display font-extrabold text-xs uppercase flex flex-col items-center justify-center gap-1 border-2 transition-all cursor-pointer ${
+              activeHotspot
+                ? 'bg-emerald-400 text-zinc-950 border-white shadow-[0_0_30px_rgba(16,185,129,0.75)] scale-105 active:scale-95'
+                : 'bg-black/55 text-zinc-500 border-white/15 cursor-not-allowed'
+            }`}
+          >
+            <Hand className="w-6 h-6" />
+            <span>{activeHotspot ? 'ENTER' : 'WALK'}</span>
+          </button>
+        </div>
       </div>
 
       {/* Game Over Screen (Lost all 3 Lifelines in Traffic!) */}

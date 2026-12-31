@@ -542,14 +542,17 @@ export async function buildOsmNeighborhood3D(
         mesh.receiveShadow = true;
         group.add(mesh);
 
-        // Generously inset compact colliders & skip oversized diagonal AABBs so streets never trap the player!
-        if (bW > 1.8 && bD > 1.8 && bW < 14 && bD < 14) {
-          colliders.push({
-            minX: offsetX + bMinX + 0.65,
-            maxX: offsetX + bMaxX - 0.65,
-            minZ: offsetZ + bMinZ + 0.65,
-            maxZ: offsetZ + bMaxZ - 0.65,
-          });
+        // Solid colliders for ALL OSM buildings (compact & large inner core) so nobody walks/drives into buildings!
+        if (bW > 1.6 && bD > 1.6) {
+          const inset = bW >= 14 || bD >= 14 ? 1.4 : 0.55;
+          if (bW > inset * 2 + 0.5 && bD > inset * 2 + 0.5) {
+            colliders.push({
+              minX: offsetX + bMinX + inset,
+              maxX: offsetX + bMaxX - inset,
+              minZ: offsetZ + bMinZ + inset,
+              maxZ: offsetZ + bMaxZ - inset,
+            });
+          }
         }
         buildingCount++;
       }
@@ -557,24 +560,60 @@ export async function buildOsmNeighborhood3D(
       if (way.tags?.highway && roadCount < 85) {
         if (way.tags.name) streetNamesSet.add(way.tags.name);
 
-        const roadWidth =
-          way.tags.highway === 'primary' || way.tags.highway === 'trunk'
-            ? 2.6
-            : way.tags.highway === 'secondary'
-            ? 2.0
-            : 1.4;
+        const isBridge = way.tags.bridge === 'yes';
+        const isExpress = way.tags.highway === 'motorway' || way.tags.highway === 'trunk';
+        const roadWidth = isExpress ? 3.4 : way.tags.highway === 'primary' ? 2.6 : way.tags.highway === 'secondary' ? 2.0 : 1.4;
+        const railMat = new THREE.MeshStandardMaterial({ color: '#FACC15', roughness: 0.5 });
 
         for (let i = 0; i < pts.length - 1; i++) {
           const a = pts[i];
           const b = pts[i + 1];
           const segLen = Math.hypot(b.x - a.x, b.z - a.z);
           if (segLen < 0.4) continue;
-          const seg = new THREE.Mesh(new THREE.PlaneGeometry(segLen, roadWidth), roadMat);
-          seg.rotation.x = -Math.PI / 2;
-          seg.rotation.z = -Math.atan2(b.z - a.z, b.x - a.x);
-          seg.position.set((a.x + b.x) / 2, 0.015, (a.z + b.z) / 2);
-          seg.receiveShadow = true;
-          group.add(seg);
+          const angle = -Math.atan2(b.z - a.z, b.x - a.x);
+          const midX = (a.x + b.x) / 2;
+          const midZ = (a.z + b.z) / 2;
+
+          if (isBridge) {
+            // Render real Nigerian Bridges / Flyovers (e.g. Mile 2 Bridge, Third Mainland, Ojota Flyover) with deck & yellow rails!
+            const deck = new THREE.Mesh(
+              new THREE.BoxGeometry(segLen, 0.35, roadWidth + 0.4),
+              roadMat
+            );
+            deck.position.set(midX, 0.25, midZ);
+            deck.rotation.y = angle;
+            group.add(deck);
+
+            [-roadWidth / 2 - 0.15, roadWidth / 2 + 0.15].forEach((rz) => {
+              const rail = new THREE.Mesh(new THREE.BoxGeometry(segLen, 0.45, 0.12), railMat);
+              rail.position.set(
+                midX - Math.sin(angle) * rz,
+                0.6,
+                midZ - Math.cos(angle) * rz
+              );
+              rail.rotation.y = angle;
+              group.add(rail);
+            });
+
+            if (i === 0 && way.tags.name) {
+              const sign = makeFloatingLabel(`🌉 ${way.tags.name}`, '#FACC15');
+              sign.position.set(midX, 3.2, midZ);
+              group.add(sign);
+            }
+          } else {
+            const seg = new THREE.Mesh(new THREE.PlaneGeometry(segLen, roadWidth), roadMat);
+            seg.rotation.x = -Math.PI / 2;
+            seg.rotation.z = angle;
+            seg.position.set(midX, isExpress ? 0.018 : 0.015, midZ);
+            seg.receiveShadow = true;
+            group.add(seg);
+
+            if (i === 0 && isExpress && way.tags.name) {
+              const sign = makeFloatingLabel(`🛣️ ${way.tags.name}`, '#38BDF8');
+              sign.position.set(midX, 3.0, midZ);
+              group.add(sign);
+            }
+          }
         }
         roadCount++;
       }
