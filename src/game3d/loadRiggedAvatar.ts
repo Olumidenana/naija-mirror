@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTF, GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { AvatarConfig } from '../types/avatar';
+import { applyAfroComicStyle } from './toonStyle';
 
 export interface LoadedGLBAvatar {
   root: THREE.Group;
@@ -220,6 +221,9 @@ export async function loadRiggedGLB(
         bodyGroup.add(faceGroup);
       }
     }
+
+    // Apply bold 3-band Afro-Comic cel-shading to the rigged human, face & Nigerian headwear!
+    applyAfroComicStyle(root, { addInkEdges: false });
 
     let mixer: THREE.AnimationMixer | null = null;
     let walkAction: THREE.AnimationAction | null = null;

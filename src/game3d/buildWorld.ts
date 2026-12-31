@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { animateAvatar, createAvatarMesh, AnimatedAvatar } from './buildAvatar';
+import { applyAfroComicStyle } from './toonStyle';
 import { NigeriaZone } from '../types/game';
 
 export interface WorldHotspot {
@@ -377,8 +378,10 @@ function makePoliceCheckpoint(): {
   stripe.position.set(-0.1, 0.92, 0);
   const redLight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.55), redSiren);
   redLight.position.set(0.85, 1.72, -0.35);
+  redLight.userData.skipToon = true;
   const blueLight = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.55), blueSiren);
   blueLight.position.set(0.85, 1.72, 0.35);
+  blueLight.userData.skipToon = true;
   truck.add(cab, bed, stripe, redLight, blueLight);
 
   const wGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.26, 14);
@@ -1105,6 +1108,7 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     [2.1, 4.4].forEach((wy) => {
       const w = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.12), winGlow);
       w.position.set(wx, wy, 2.72);
+      w.userData.skipToon = true;
       aptGroup.add(w);
     });
   });
@@ -1827,6 +1831,9 @@ export function buildNigerianWorld(scene: THREE.Scene, zone: NigeriaZone = 'sw')
     { minX: -26.2, maxX: -23.8, minZ: -6.3, maxZ: -5.3 },
     { minX: -26.2, maxX: -23.8, minZ: 5.3, maxZ: 6.3 },
   ];
+
+  // Transform the entire 3D Nigerian world into Afro-Comic Cel-Shaded 3D with crisp comic ink outlines!
+  applyAfroComicStyle(scene, { addInkEdges: true, inkColor: 0x16110e, edgeThreshold: 30 });
 
   return {
     hotspots,

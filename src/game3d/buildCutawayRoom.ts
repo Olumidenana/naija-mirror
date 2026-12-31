@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { applyAfroComicStyle } from './toonStyle';
 
 export type RoomObjectId = 'bed' | 'desk' | 'radio' | 'door' | 'inverter' | 'sofa' | 'kitchen';
 
@@ -365,6 +366,7 @@ export function buildCutawayApartment(scene: THREE.Scene): CutawayRoomController
   });
   const invLed = new THREE.Mesh(new THREE.SphereGeometry(0.08, 10, 10), invLedMat);
   invLed.position.set(0.42, 0.55, 0);
+  invLed.userData.skipToon = true;
   invGroup.add(invBox, invLed);
   diorama.add(invGroup);
 
@@ -441,6 +443,9 @@ export function buildCutawayApartment(scene: THREE.Scene): CutawayRoomController
     westWall.visible = camX > -0.15;
     eastWall.visible = camX < 0.15;
   };
+
+  // Apply warm Afro-Comic Cel-Shading & subtle ink lines to your Cutaway Apartment!
+  applyAfroComicStyle(diorama, { addInkEdges: true, inkColor: 0x241914, edgeThreshold: 32 });
 
   return { items, floorMesh, moveMarker, setNepaMode, update };
 }

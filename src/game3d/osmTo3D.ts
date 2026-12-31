@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { NigeriaZone } from '../types/game';
 import { SolidCollider } from './buildWorld';
+import { applyAfroComicStyle } from './toonStyle';
 
 export interface RealLocationCoords {
   lat: number;
@@ -652,6 +653,9 @@ export async function buildOsmNeighborhood3D(
         marketCount++;
       }
     }
+
+    // Apply Afro-Comic Cel-Shading & crisp ink outlines to all streamed real Nigerian OSM buildings, bridges & stalls!
+    applyAfroComicStyle(group, { addInkEdges: true, inkColor: 0x1a1410, edgeThreshold: 32 });
 
     return {
       group,
