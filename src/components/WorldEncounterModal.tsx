@@ -21,6 +21,7 @@ export interface EncounterOutcome {
 interface WorldEncounterModalProps {
   hotspot: WorldHotspot;
   zoneLabel: string;
+  arrivalVehicle?: 'danfo' | 'keke' | 'okada' | 'propaganda' | 'car' | null;
   onComplete: (outcome: EncounterOutcome) => void;
   onClose: () => void;
   onInterstateTravel?: () => void;
@@ -31,6 +32,7 @@ interface WorldEncounterModalProps {
 export const WorldEncounterModal: React.FC<WorldEncounterModalProps> = ({
   hotspot,
   zoneLabel,
+  arrivalVehicle = null,
   onComplete,
   onClose,
   onInterstateTravel,
@@ -539,19 +541,25 @@ export const WorldEncounterModal: React.FC<WorldEncounterModalProps> = ({
             </div>
           )}
 
-          {/* 6. POLICE CHECKPOINT — REAL NIGERIAN ROADBLOCK & CORRUPTION TEST */}
+          {/* 6. POLICE CHECKPOINT — CONTEXT-AWARE (FOOT vs OKADA vs CAR!) */}
           {hotspot.id === 'police-checkpoint' && (
             <>
               <p className="font-display text-base font-bold text-white leading-snug">
-                🚨 Officer taps your shoulder: “Oga, park well! Where your tinted permit, fire
-                extinguisher &amp; papers?! Or you get small thing for the boys so you fit move?”
+                {arrivalVehicle === 'car'
+                  ? '🚨 Officer taps your window: “Oga, park well! Where your tinted permit, fire extinguisher & papers?! Or you get small thing for the boys?”'
+                  : arrivalVehicle === 'okada'
+                  ? '🚨 Officer grabs the handlebar: “Okada stop!! No bike on express! Where your helmet & rider card — or settle the boys?”'
+                  : '🚨 Officer steps in front of you on the sidewalk: “Young man stop there! Unlock your phone, open your bank app & WhatsApp — let me check what you do for a living! Or settle the boys?”'}
               </p>
               <div className="space-y-2">
                 {[
                   {
                     id: 'pol-c1',
                     emoji: '📄',
-                    label: 'Stand firm & show complete papers — “I no dey settle, check everything.”',
+                    label:
+                      arrivalVehicle === 'car'
+                        ? 'Stand firm & show complete car papers — “I no dey settle, check everything.”'
+                        : 'Know your rights & stand firm — “Officer, you need a warrant to search my phone!”',
                     toast: '📄 Delayed 12 mins, zero bribe paid! Spine intact.',
                     impact: {
                       visible: { energy: -8, clout: 8 },

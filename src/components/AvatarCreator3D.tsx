@@ -15,6 +15,7 @@ import {
 import { NIGERIA_ZONES } from '../data/zones';
 import { NigeriaZone } from '../types/game';
 import { animateAvatar, createAvatarMesh } from '../game3d/buildAvatar';
+import { LoadedGLBAvatar, loadRiggedGLB } from '../game3d/loadRiggedAvatar';
 import { detectPlayerLocation, RealLocationCoords } from '../game3d/osmTo3D';
 import { sound } from '../utils/sound';
 
@@ -114,6 +115,9 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
     const renderer = new THREE.WebGLRenderer({ antialias: true });
     renderer.setSize(width, height);
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.15;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
     host.innerHTML = '';
     host.appendChild(renderer.domElement);
 
@@ -143,14 +147,29 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
     const char = createAvatarMesh(avatar);
     scene.add(char.root);
 
+    let riggedGlb: LoadedGLBAvatar | null = null;
+    let glbCancelled = false;
+    loadRiggedGLB('/models/player.glb', avatar).then((loaded) => {
+      if (glbCancelled || !loaded) return;
+      scene.remove(char.root);
+      scene.add(loaded.root);
+      riggedGlb = loaded;
+    });
+
     let rafId = 0;
     const clock = new THREE.Clock();
 
     const loop = () => {
       rafId = requestAnimationFrame(loop);
+      const dt = Math.min(clock.getDelta(), 0.05);
       const elapsed = clock.getElapsedTime();
-      char.root.rotation.y = Math.sin(elapsed * 0.7) * 0.55;
-      animateAvatar(char, 0, elapsed);
+      if (riggedGlb) {
+        riggedGlb.root.rotation.y = Math.sin(elapsed * 0.7) * 0.55;
+        riggedGlb.update(dt);
+      } else {
+        char.root.rotation.y = Math.sin(elapsed * 0.7) * 0.55;
+        animateAvatar(char, 0, elapsed);
+      }
       renderer.render(scene, camera);
     };
     loop();
@@ -166,6 +185,7 @@ export const AvatarCreator3D: React.FC<AvatarCreator3DProps> = ({
     window.addEventListener('resize', handleResize);
 
     return () => {
+      glbCancelled = true;
       cancelAnimationFrame(rafId);
       window.removeEventListener('resize', handleResize);
       renderer.dispose();

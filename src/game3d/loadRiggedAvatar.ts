@@ -1,22 +1,27 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { AvatarConfig } from '../types/avatar';
 
 export interface LoadedGLBAvatar {
   root: THREE.Group;
   bodyGroup: THREE.Group;
   mixer: THREE.AnimationMixer | null;
   walkAction: THREE.AnimationAction | null;
+  runAction: THREE.AnimationAction | null;
   idleAction: THREE.AnimationAction | null;
-  setMoving: (isMoving: boolean) => void;
+  setMoving: (isMoving: boolean, posture?: 'walk' | 'sprint' | 'crouch') => void;
   update: (dt: number) => void;
 }
 
 /**
- * Loads any rigged 3D human .glb (Mixamo, Ready Player Me, Blender) from a URL or blob URL,
- * auto-normalizes its height to 2.0 world units (matching Nigerian Danfos & buildings),
- * and sets up smooth Idle <-> Walk/Run skeletal animation blending.
+ * Loads a real rigged 3D human .glb (Mixamo / Xbot / Ready Player Me) with skeletal animations,
+ * applies the player's chosen outfit & skin tones, auto-normalizes height to 2.05 world units,
+ * and blends smoothly between Idle, Walk, Run, and Crouch postures!
  */
-export async function loadRiggedGLB(url: string): Promise<LoadedGLBAvatar | null> {
+export async function loadRiggedGLB(
+  url: string,
+  config?: AvatarConfig
+): Promise<LoadedGLBAvatar | null> {
   try {
     if (!url.startsWith('blob:')) {
       const headRes = await fetch(url, { method: 'HEAD' });
@@ -33,8 +38,22 @@ export async function loadRiggedGLB(url: string): Promise<LoadedGLBAvatar | null
     const model = gltf.scene;
     model.traverse((obj) => {
       if ((obj as THREE.Mesh).isMesh) {
-        obj.castShadow = true;
-        obj.receiveShadow = true;
+        const mesh = obj as THREE.Mesh;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        if (config && mesh.material) {
+          const mat = (mesh.material as THREE.MeshStandardMaterial).clone();
+          if (/surface|body|cloth|shirt|suit/i.test(mesh.name)) {
+            mat.color.set(config.outfitColor);
+            mat.roughness = 0.42;
+            mat.metalness = 0.15;
+          } else if (/joint|skin|head/i.test(mesh.name)) {
+            mat.color.set(config.skinTone);
+            mat.roughness = 0.52;
+            mat.metalness = 0.08;
+          }
+          mesh.material = mat;
+        }
       }
     });
 
@@ -53,42 +72,60 @@ export async function loadRiggedGLB(url: string): Promise<LoadedGLBAvatar | null
 
     let mixer: THREE.AnimationMixer | null = null;
     let walkAction: THREE.AnimationAction | null = null;
+    let runAction: THREE.AnimationAction | null = null;
     let idleAction: THREE.AnimationAction | null = null;
-    let currentlyMoving = false;
+    let currentState: 'idle' | 'walk' | 'run' = 'idle';
 
     if (gltf.animations.length > 0) {
       mixer = new THREE.AnimationMixer(model);
       const walkClip =
-        gltf.animations.find((c) => /walk|run|jog|move/i.test(c.name)) ?? gltf.animations[0];
+        gltf.animations.find((c) => /^walk$/i.test(c.name)) ??
+        gltf.animations.find((c) => /walk|jog|move/i.test(c.name)) ??
+        gltf.animations[0];
+      const runClip =
+        gltf.animations.find((c) => /^run$/i.test(c.name)) ??
+        gltf.animations.find((c) => /run|sprint/i.test(c.name)) ??
+        walkClip;
       const idleClip =
-        gltf.animations.find((c) => /idle|stand|breath/i.test(c.name)) ?? gltf.animations[0];
+        gltf.animations.find((c) => /^idle$/i.test(c.name)) ??
+        gltf.animations.find((c) => /idle|stand|breath/i.test(c.name)) ??
+        gltf.animations[0];
 
       walkAction = mixer.clipAction(walkClip);
+      runAction = mixer.clipAction(runClip);
       idleAction = mixer.clipAction(idleClip);
       idleAction.play();
     }
 
-    const setMoving = (isMoving: boolean) => {
-      if (isMoving === currentlyMoving || !walkAction || !idleAction) return;
-      currentlyMoving = isMoving;
-      if (walkAction === idleAction) {
-        walkAction.timeScale = isMoving ? 1.15 : 0.25;
-        return;
+    const setMoving = (isMoving: boolean, posture: 'walk' | 'sprint' | 'crouch' = 'walk') => {
+      const isCrouch = posture === 'crouch';
+      bodyGroup.scale.y = THREE.MathUtils.lerp(bodyGroup.scale.y, isCrouch ? 0.72 : 1.0, 0.25);
+
+      const nextState: 'idle' | 'walk' | 'run' = !isMoving
+        ? 'idle'
+        : posture === 'sprint'
+        ? 'run'
+        : 'walk';
+
+      if (nextState === currentState || !walkAction || !idleAction || !runAction) return;
+      const prevAction =
+        currentState === 'idle' ? idleAction : currentState === 'run' ? runAction : walkAction;
+      const nextAction =
+        nextState === 'idle' ? idleAction : nextState === 'run' ? runAction : walkAction;
+      currentState = nextState;
+
+      if (prevAction !== nextAction) {
+        nextAction.reset().fadeIn(0.16).play();
+        prevAction.fadeOut(0.16);
       }
-      if (isMoving) {
-        walkAction.reset().fadeIn(0.18).play();
-        idleAction.fadeOut(0.18);
-      } else {
-        idleAction.reset().fadeIn(0.2).play();
-        walkAction.fadeOut(0.2);
-      }
+      if (walkAction) walkAction.timeScale = isCrouch ? 0.75 : 1.15;
     };
 
     const update = (dt: number) => {
       if (mixer) mixer.update(dt);
     };
 
-    return { root, bodyGroup, mixer, walkAction, idleAction, setMoving, update };
+    return { root, bodyGroup, mixer, walkAction, runAction, idleAction, setMoving, update };
   } catch {
     return null;
   }

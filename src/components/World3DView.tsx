@@ -320,10 +320,10 @@ export const World3DView: React.FC<World3DViewProps> = ({
     player.root.rotation.y = 0;
     scene.add(player.root);
 
-    // Automatically upgrade player to realistic rigged .glb human if provided!
+    // Automatically upgrade player to real sculpted rigged 3D human figure (.glb)!
     let riggedGlb: LoadedGLBAvatar | null = null;
     let glbCancelled = false;
-    loadRiggedGLB(glbUrl ?? '/models/player.glb').then((loaded) => {
+    loadRiggedGLB(glbUrl ?? '/models/player.glb', avatarConfig).then((loaded) => {
       if (glbCancelled || !loaded) return;
       loaded.root.position.copy(player.root.position);
       loaded.root.rotation.copy(player.root.rotation);
@@ -556,7 +556,7 @@ export const World3DView: React.FC<World3DViewProps> = ({
         const isMovingNow = knockbackRef.current.knockedDown <= 0 && len > 0.05;
         activeRoot.position.y = jumpYRef.current;
         if (riggedGlb) {
-          riggedGlb.setMoving(isMovingNow);
+          riggedGlb.setMoving(isMovingNow, posture);
           riggedGlb.update(dt);
         } else {
           animateAvatar(player, isMovingNow ? 1 : 0, elapsed, posture);
@@ -1346,6 +1346,11 @@ export const World3DView: React.FC<World3DViewProps> = ({
         <WorldEncounterModal
           hotspot={openEncounter}
           zoneLabel={zoneProfile.shortLabel}
+          arrivalVehicle={
+            ridingBusIndex !== null
+              ? worldRef.current?.vehicles[ridingBusIndex]?.kind ?? null
+              : null
+          }
           onComplete={handleEncounterComplete}
           onClose={() => setOpenEncounter(null)}
           onInterstateTravel={() => {
